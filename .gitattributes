@@ -1,0 +1,12 @@
+# Keep Unity YAML, scripts and documentation stable across platforms.
+* text=auto eol=lf
+
+# Preserve the original bytes of generated reports and source statistics.
+Docs/Checks/*.txt -text
+ArtSource/stats.txt -text
+*.patch -text -whitespace
+
+*.bytes binary
+*.blend binary
+*.png binary
+*.ttf binary

@@ -1,0 +1,16 @@
+PASS | Strategy | 1024 ownership masks and cut forecasts (12 ms), 2 factions, trade targeting, forts, isolation, capital | 2048 turns, 8 raids, budget and replay (11 ms) | total 230 ms
+PASS | Garrison | both factions, 1024 masks each, cancel, reload, pending convoy, defense | 46 ms
+PASS | City | 2 factions, 8 facilities, 9 technologies, locks, legacy saves, regional loss, flagship on attack and defense, quick match | 295 ms
+PASS | Campaign | 11 regions, both factions, HQ, garrison, defense, recapture, capital | 127 ms
+PASS | CampaignStore | 2 factions, rotation, recovery, invalid data | 1131 B/copy | 12 ms
+PASS | Routes | 110 directions, 3 vehicles, depots, treasury, interruption, upgrades, staging, 14 raids | 13 ms
+PASS | Ambush | auto, win, loss, locks, reload, 3 raids in one turn, partial unload, return budget, 4 hops | 9 ms
+PASS | Escort | 12 battles, 2 factions, 3 transports, orders vs idle, min survivor 77%
+PASS | 129 ms incl. setup
+race=0: haul, contest, capture, retreat, order, upgrade, tech, sale, kill, HQ PASS
+race=1: haul, contest, capture, retreat, order, upgrade, tech, sale, kill, HQ PASS
+Simultaneous HQ loss PASS
+Match.Tick + jobs + sync | 20 Hz | Burst enabled=True
+100 units, n=48: mean 0.125 ms, p95 0.170 ms, max 0.184 ms | main alloc 0 B total, GC0 0 | rocks OK | PASS
+150 units, n=48: mean 0.168 ms, p95 0.184 ms, max 0.215 ms | main alloc 0 B total, GC0 0 | rocks OK | PASS
+200 units, n=48: mean 0.220 ms, p95 0.241 ms, max 0.241 ms | main alloc 0 B total, GC0 0 | rocks OK | PASS

@@ -1,0 +1,3 @@
+[submodule "Packages/com.othergames.voxer"]
+	path = Packages/com.othergames.voxer
+	url = https://github.com/OtherGames/Voxer.git

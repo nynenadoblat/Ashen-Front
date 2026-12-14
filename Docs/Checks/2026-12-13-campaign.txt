@@ -1,0 +1,11 @@
+PASS | Campaign | 11 regions, both factions, HQ, garrison, defense, recapture, capital | 165 ms
+PASS | CampaignStore | 2 factions, rotation, recovery, invalid data | 616 B/copy | 18 ms
+PASS | Routes | 110 directions, 3 vehicles, depots, treasury, interruption, upgrades, staging, 14 raids | 19 ms
+PASS | 150 ms incl. setup
+race=0: haul, contest, capture, retreat, order, upgrade, tech, sale, kill, HQ PASS
+race=1: haul, contest, capture, retreat, order, upgrade, tech, sale, kill, HQ PASS
+Simultaneous HQ loss PASS
+Match.Tick + jobs + sync | 20 Hz | Burst enabled=True
+100 units, n=48: mean 0.145 ms, p95 0.212 ms, max 0.326 ms | main alloc 0 B total, GC0 0 | rocks OK | PASS
+150 units, n=48: mean 0.186 ms, p95 0.210 ms, max 0.245 ms | main alloc 0 B total, GC0 0 | rocks OK | PASS
+200 units, n=48: mean 0.267 ms, p95 0.411 ms, max 0.537 ms | main alloc 0 B total, GC0 0 | rocks OK | PASS

@@ -1,0 +1,545 @@
+diff --git a/ChunkMarkerMat 1.mat b/ChunkMarkerMat 1.mat
+index 3261b1c7bb766fc112b47727a48cfe6dec1763c6..f11307f4570defeedd4aa5e91ef7822f3116b6a2 100644
+--- a/ChunkMarkerMat 1.mat	
++++ b/ChunkMarkerMat 1.mat	
+@@ -12,7 +12,7 @@ MonoBehaviour:
+   m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
+   m_Name: 
+   m_EditorClassIdentifier: 
+-  version: 7
++  version: 10
+ --- !u!21 &2100000
+ Material:
+   serializedVersion: 8
+@@ -27,13 +27,14 @@ Material:
+   m_ValidKeywords:
+   - _EMISSION
+   m_InvalidKeywords: []
+-  m_LightmapFlags: 1
++  m_LightmapFlags: 3
+   m_EnableInstancingVariants: 0
+   m_DoubleSidedGI: 0
+   m_CustomRenderQueue: -1
+   stringTagMap:
+     RenderType: Opaque
+-  disabledShaderPasses: []
++  disabledShaderPasses:
++  - MOTIONVECTORS
+   m_LockedProperties: 
+   m_SavedProperties:
+     serializedVersion: 3
+@@ -96,6 +97,7 @@ Material:
+         m_Offset: {x: 0, y: 0}
+     m_Ints: []
+     m_Floats:
++    - _AddPrecomputedVelocity: 0
+     - _AlphaClip: 0
+     - _AlphaToMask: 0
+     - _Blend: 0
+@@ -119,6 +121,7 @@ Material:
+     - _Parallax: 0.005
+     - _QueueOffset: 0
+     - _ReceiveShadows: 1
++    - _ScreenSpaceReflectionsContributeTransparent: 1
+     - _Shininess: 0
+     - _Smoothness: 0.5
+     - _SmoothnessSource: 0
+@@ -129,6 +132,7 @@ Material:
+     - _SrcBlendAlpha: 1
+     - _Surface: 0
+     - _WorkflowMode: 1
++    - _XRMotionVectorsPass: 1
+     - _ZWrite: 1
+     m_Colors:
+     - _BaseColor: {r: 1, g: 0, b: 0.98540115, a: 1}
+@@ -136,3 +140,4 @@ Material:
+     - _EmissionColor: {r: 0.6901961, g: 0.15667452, b: 0.546001, a: 1}
+     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
+   m_BuildTextureStacks: []
++  m_AllowLocking: 1
+diff --git a/ChunkMarkerMat 2.mat b/ChunkMarkerMat 2.mat
+index 19c14cd52add4735d383fbccc194cac7425acc53..8679613a6ff0c28ff8607feb1a3ddbf62fdb02da 100644
+--- a/ChunkMarkerMat 2.mat	
++++ b/ChunkMarkerMat 2.mat	
+@@ -12,7 +12,7 @@ MonoBehaviour:
+   m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
+   m_Name: 
+   m_EditorClassIdentifier: 
+-  version: 7
++  version: 10
+ --- !u!21 &2100000
+ Material:
+   serializedVersion: 8
+@@ -27,13 +27,14 @@ Material:
+   m_ValidKeywords:
+   - _EMISSION
+   m_InvalidKeywords: []
+-  m_LightmapFlags: 1
++  m_LightmapFlags: 3
+   m_EnableInstancingVariants: 0
+   m_DoubleSidedGI: 0
+   m_CustomRenderQueue: -1
+   stringTagMap:
+     RenderType: Opaque
+-  disabledShaderPasses: []
++  disabledShaderPasses:
++  - MOTIONVECTORS
+   m_LockedProperties: 
+   m_SavedProperties:
+     serializedVersion: 3
+@@ -96,6 +97,7 @@ Material:
+         m_Offset: {x: 0, y: 0}
+     m_Ints: []
+     m_Floats:
++    - _AddPrecomputedVelocity: 0
+     - _AlphaClip: 0
+     - _AlphaToMask: 0
+     - _Blend: 0
+@@ -119,6 +121,7 @@ Material:
+     - _Parallax: 0.005
+     - _QueueOffset: 0
+     - _ReceiveShadows: 1
++    - _ScreenSpaceReflectionsContributeTransparent: 1
+     - _Shininess: 0
+     - _Smoothness: 0.5
+     - _SmoothnessSource: 0
+@@ -129,6 +132,7 @@ Material:
+     - _SrcBlendAlpha: 1
+     - _Surface: 0
+     - _WorkflowMode: 1
++    - _XRMotionVectorsPass: 1
+     - _ZWrite: 1
+     m_Colors:
+     - _BaseColor: {r: 0.3764706, g: 0.6593523, b: 0.9137255, a: 1}
+@@ -136,3 +140,4 @@ Material:
+     - _EmissionColor: {r: 0.4, g: 0.5725608, b: 0.6901961, a: 1}
+     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
+   m_BuildTextureStacks: []
++  m_AllowLocking: 1
+diff --git a/ChunkMarkerMat.mat b/ChunkMarkerMat.mat
+index 043b4449297996492b0a2336a917658a77f13c27..355674c844d7c4b5a24943a5dbbabcc9c888a820 100644
+--- a/ChunkMarkerMat.mat
++++ b/ChunkMarkerMat.mat
+@@ -12,7 +12,7 @@ MonoBehaviour:
+   m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
+   m_Name: 
+   m_EditorClassIdentifier: 
+-  version: 7
++  version: 10
+ --- !u!21 &2100000
+ Material:
+   serializedVersion: 8
+@@ -27,13 +27,14 @@ Material:
+   m_ValidKeywords:
+   - _EMISSION
+   m_InvalidKeywords: []
+-  m_LightmapFlags: 1
++  m_LightmapFlags: 3
+   m_EnableInstancingVariants: 0
+   m_DoubleSidedGI: 0
+   m_CustomRenderQueue: -1
+   stringTagMap:
+     RenderType: Opaque
+-  disabledShaderPasses: []
++  disabledShaderPasses:
++  - MOTIONVECTORS
+   m_LockedProperties: 
+   m_SavedProperties:
+     serializedVersion: 3
+@@ -96,6 +97,7 @@ Material:
+         m_Offset: {x: 0, y: 0}
+     m_Ints: []
+     m_Floats:
++    - _AddPrecomputedVelocity: 0
+     - _AlphaClip: 0
+     - _AlphaToMask: 0
+     - _Blend: 0
+@@ -119,6 +121,7 @@ Material:
+     - _Parallax: 0.005
+     - _QueueOffset: 0
+     - _ReceiveShadows: 1
++    - _ScreenSpaceReflectionsContributeTransparent: 1
+     - _Shininess: 0
+     - _Smoothness: 0.5
+     - _SmoothnessSource: 0
+@@ -129,6 +132,7 @@ Material:
+     - _SrcBlendAlpha: 1
+     - _Surface: 0
+     - _WorkflowMode: 1
++    - _XRMotionVectorsPass: 1
+     - _ZWrite: 1
+     m_Colors:
+     - _BaseColor: {r: 0.38597795, g: 0.9150943, b: 0.375534, a: 1}
+@@ -136,3 +140,4 @@ Material:
+     - _EmissionColor: {r: 0.46471667, g: 0.6886792, b: 0.3995639, a: 1}
+     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
+   m_BuildTextureStacks: []
++  m_AllowLocking: 1
+diff --git a/Materials/Aka Simple Lit.mat b/Materials/Aka Simple Lit.mat
+index 26fbe94dd177143559e587bd59f11ebe22bff173..3326c2b63dc57a76b91b690eec35e7bb3256d82c 100644
+--- a/Materials/Aka Simple Lit.mat	
++++ b/Materials/Aka Simple Lit.mat	
+@@ -8,8 +8,7 @@ Material:
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_Name: Aka Simple Lit
+-  m_Shader: {fileID: -6465566751694194690, guid: 27afbc60ca4e78a47b3abfad5b74c369,
+-    type: 3}
++  m_Shader: {fileID: -6465566751694194690, guid: 27afbc60ca4e78a47b3abfad5b74c369, type: 3}
+   m_Parent: {fileID: 0}
+   m_ModifiedSerializedProperties: 0
+   m_ValidKeywords: []
+@@ -19,7 +18,8 @@ Material:
+   m_DoubleSidedGI: 0
+   m_CustomRenderQueue: -1
+   stringTagMap: {}
+-  disabledShaderPasses: []
++  disabledShaderPasses:
++  - MOTIONVECTORS
+   m_LockedProperties: 
+   m_SavedProperties:
+     serializedVersion: 3
+@@ -129,6 +129,7 @@ Material:
+     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
+   m_BuildTextureStacks: []
++  m_AllowLocking: 1
+ --- !u!114 &5644082848416005303
+ MonoBehaviour:
+   m_ObjectHideFlags: 11
+@@ -141,4 +142,4 @@ MonoBehaviour:
+   m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
+   m_Name: 
+   m_EditorClassIdentifier: 
+-  version: 7
++  version: 10
+diff --git a/Materials/March3DMaskable.mat b/Materials/March3DMaskable.mat
+index 134ce6475a096059705bfb3af4d462a7d05f87e8..870f43454552131debe8178af4f73ded6b8d7f16 100644
+--- a/Materials/March3DMaskable.mat
++++ b/Materials/March3DMaskable.mat
+@@ -12,7 +12,7 @@ MonoBehaviour:
+   m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
+   m_Name: 
+   m_EditorClassIdentifier: 
+-  version: 7
++  version: 10
+ --- !u!21 &2100000
+ Material:
+   serializedVersion: 8
+@@ -21,8 +21,7 @@ Material:
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_Name: March3DMaskable
+-  m_Shader: {fileID: -6465566751694194690, guid: f6460bfe964074a4d9af10aa6918a2a6,
+-    type: 3}
++  m_Shader: {fileID: -6465566751694194690, guid: f6460bfe964074a4d9af10aa6918a2a6, type: 3}
+   m_Parent: {fileID: 0}
+   m_ModifiedSerializedProperties: 0
+   m_ValidKeywords: []
+@@ -32,7 +31,8 @@ Material:
+   m_DoubleSidedGI: 0
+   m_CustomRenderQueue: -1
+   stringTagMap: {}
+-  disabledShaderPasses: []
++  disabledShaderPasses:
++  - MOTIONVECTORS
+   m_LockedProperties: 
+   m_SavedProperties:
+     serializedVersion: 3
+@@ -143,3 +143,4 @@ Material:
+     - _PivotOffset: {r: 0, g: 0, b: 0, a: 0}
+     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
+   m_BuildTextureStacks: []
++  m_AllowLocking: 1
+diff --git a/Materials/Merch.mat b/Materials/Merch.mat
+index 4c263a0810da9dd5e220a00e171708a00151d097..4528e8e1ef1a25f276d3e51a72cac123b1288abb 100644
+--- a/Materials/Merch.mat
++++ b/Materials/Merch.mat
+@@ -8,8 +8,7 @@ Material:
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_Name: Merch
+-  m_Shader: {fileID: -6465566751694194690, guid: 6bd5d335246172049a15e6e3db58aca7,
+-    type: 3}
++  m_Shader: {fileID: -6465566751694194690, guid: 6bd5d335246172049a15e6e3db58aca7, type: 3}
+   m_Parent: {fileID: 0}
+   m_ModifiedSerializedProperties: 0
+   m_ValidKeywords: []
+@@ -19,7 +18,8 @@ Material:
+   m_DoubleSidedGI: 0
+   m_CustomRenderQueue: -1
+   stringTagMap: {}
+-  disabledShaderPasses: []
++  disabledShaderPasses:
++  - MOTIONVECTORS
+   m_LockedProperties: 
+   m_SavedProperties:
+     serializedVersion: 3
+@@ -123,6 +123,7 @@ Material:
+     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
+   m_BuildTextureStacks: []
++  m_AllowLocking: 1
+ --- !u!114 &5644082848416005303
+ MonoBehaviour:
+   m_ObjectHideFlags: 11
+@@ -135,4 +136,4 @@ MonoBehaviour:
+   m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
+   m_Name: 
+   m_EditorClassIdentifier: 
+-  version: 7
++  version: 10
+diff --git a/Materials/New Material.mat b/Materials/New Material.mat
+index a8e26d20d339cef966f448bc336e58211613f42f..c737d7f7ac195df0927c997a8423630645edb2de 100644
+--- a/Materials/New Material.mat	
++++ b/Materials/New Material.mat	
+@@ -19,7 +19,8 @@ Material:
+   m_CustomRenderQueue: -1
+   stringTagMap:
+     RenderType: Opaque
+-  disabledShaderPasses: []
++  disabledShaderPasses:
++  - MOTIONVECTORS
+   m_LockedProperties: 
+   m_SavedProperties:
+     serializedVersion: 3
+@@ -120,6 +121,7 @@ Material:
+     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
+   m_BuildTextureStacks: []
++  m_AllowLocking: 1
+ --- !u!114 &8731900144277731171
+ MonoBehaviour:
+   m_ObjectHideFlags: 11
+@@ -132,4 +134,4 @@ MonoBehaviour:
+   m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
+   m_Name: 
+   m_EditorClassIdentifier: 
+-  version: 7
++  version: 10
+diff --git a/Materials/Terrain Triplanar.mat b/Materials/Terrain Triplanar.mat
+index 831688b3f34768528d979dc35c1ab024e628f458..28d1942fcc5740a071706c2df8d744640ed5fe8a 100644
+--- a/Materials/Terrain Triplanar.mat	
++++ b/Materials/Terrain Triplanar.mat	
+@@ -8,8 +8,7 @@ Material:
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_Name: Terrain Triplanar
+-  m_Shader: {fileID: -6465566751694194690, guid: 9f70837bbed2c9e42a886ea4dd891e85,
+-    type: 3}
++  m_Shader: {fileID: -6465566751694194690, guid: 9f70837bbed2c9e42a886ea4dd891e85, type: 3}
+   m_Parent: {fileID: 0}
+   m_ModifiedSerializedProperties: 0
+   m_ValidKeywords: []
+@@ -20,7 +19,8 @@ Material:
+   m_CustomRenderQueue: -1
+   stringTagMap:
+     RenderType: Opaque
+-  disabledShaderPasses: []
++  disabledShaderPasses:
++  - MOTIONVECTORS
+   m_LockedProperties: 
+   m_SavedProperties:
+     serializedVersion: 3
+@@ -68,6 +68,7 @@ Material:
+     - _ZWriteControl: 0
+     m_Colors: []
+   m_BuildTextureStacks: []
++  m_AllowLocking: 1
+ --- !u!114 &7795889574283664405
+ MonoBehaviour:
+   m_ObjectHideFlags: 11
+@@ -80,4 +81,4 @@ MonoBehaviour:
+   m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
+   m_Name: 
+   m_EditorClassIdentifier: 
+-  version: 7
++  version: 10
+diff --git a/Materials/TransCube.mat b/Materials/TransCube.mat
+index 942ab4dd59ad84cd8f49a65759540e611c2906b1..a0752a00b780288bd2c759969cd1c3b83031266f 100644
+--- a/Materials/TransCube.mat
++++ b/Materials/TransCube.mat
+@@ -12,7 +12,7 @@ MonoBehaviour:
+   m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
+   m_Name: 
+   m_EditorClassIdentifier: 
+-  version: 7
++  version: 10
+ --- !u!21 &2100000
+ Material:
+   serializedVersion: 8
+@@ -37,6 +37,7 @@ Material:
+   disabledShaderPasses:
+   - DepthOnly
+   - SHADOWCASTER
++  - MOTIONVECTORS
+   m_LockedProperties: 
+   m_SavedProperties:
+     serializedVersion: 3
+@@ -135,3 +136,4 @@ Material:
+     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
+   m_BuildTextureStacks: []
++  m_AllowLocking: 1
+diff --git a/Materials/Tstoooo.mat b/Materials/Tstoooo.mat
+index ade52d02c75cc4bf955188b50526ef0e4bf83317..50c99c505420cc8249e331206eaddfc49a6fdb47 100644
+--- a/Materials/Tstoooo.mat
++++ b/Materials/Tstoooo.mat
+@@ -12,7 +12,7 @@ MonoBehaviour:
+   m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
+   m_Name: 
+   m_EditorClassIdentifier: 
+-  version: 7
++  version: 10
+ --- !u!21 &2100000
+ Material:
+   serializedVersion: 8
+@@ -21,18 +21,19 @@ Material:
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_Name: Tstoooo
+-  m_Shader: {fileID: -6465566751694194690, guid: 8c2f8783e9f8a22458cee460946404a6,
+-    type: 3}
++  m_Shader: {fileID: -6465566751694194690, guid: 8c2f8783e9f8a22458cee460946404a6, type: 3}
+   m_Parent: {fileID: 0}
+   m_ModifiedSerializedProperties: 0
+   m_ValidKeywords: []
+-  m_InvalidKeywords: []
+-  m_LightmapFlags: 0
++  m_InvalidKeywords:
++  - _EMISSION
++  m_LightmapFlags: 2
+   m_EnableInstancingVariants: 1
+   m_DoubleSidedGI: 0
+   m_CustomRenderQueue: -1
+   stringTagMap: {}
+-  disabledShaderPasses: []
++  disabledShaderPasses:
++  - MOTIONVECTORS
+   m_LockedProperties: 
+   m_SavedProperties:
+     serializedVersion: 3
+@@ -140,3 +141,4 @@ Material:
+     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
+   m_BuildTextureStacks: []
++  m_AllowLocking: 1
+diff --git a/Materials/Water Mat Simple.mat b/Materials/Water Mat Simple.mat
+index 94ac2da86f7ca96505dd12da9ca85df028ca1ac9..74c05cab6d451e20858e52f5edb75aed634c90b3 100644
+--- a/Materials/Water Mat Simple.mat	
++++ b/Materials/Water Mat Simple.mat	
+@@ -12,7 +12,7 @@ MonoBehaviour:
+   m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
+   m_Name: 
+   m_EditorClassIdentifier: 
+-  version: 7
++  version: 10
+ --- !u!21 &2100000
+ Material:
+   serializedVersion: 8
+@@ -21,8 +21,7 @@ Material:
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_Name: Water Mat Simple
+-  m_Shader: {fileID: -6465566751694194690, guid: 06328a1e03b0cbb40bf69814209893d4,
+-    type: 3}
++  m_Shader: {fileID: -6465566751694194690, guid: 06328a1e03b0cbb40bf69814209893d4, type: 3}
+   m_Parent: {fileID: 0}
+   m_ModifiedSerializedProperties: 0
+   m_ValidKeywords: []
+@@ -32,7 +31,8 @@ Material:
+   m_DoubleSidedGI: 0
+   m_CustomRenderQueue: -1
+   stringTagMap: {}
+-  disabledShaderPasses: []
++  disabledShaderPasses:
++  - MOTIONVECTORS
+   m_LockedProperties: 
+   m_SavedProperties:
+     serializedVersion: 3
+@@ -137,3 +137,4 @@ Material:
+     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
+     - _Water_Color: {r: 0.15294117, g: 0.7922205, b: 0.7960784, a: 1}
+   m_BuildTextureStacks: []
++  m_AllowLocking: 1
+diff --git a/Materials/Water Mat.mat b/Materials/Water Mat.mat
+index f2ae3cabe5dbe2329d4c5706fa1a991a8649d1aa..6a685b5392c74dceeedaa84f62c1a9bf113f1041 100644
+--- a/Materials/Water Mat.mat	
++++ b/Materials/Water Mat.mat	
+@@ -12,7 +12,7 @@ MonoBehaviour:
+   m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
+   m_Name: 
+   m_EditorClassIdentifier: 
+-  version: 7
++  version: 10
+ --- !u!21 &2100000
+ Material:
+   serializedVersion: 8
+@@ -21,8 +21,7 @@ Material:
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_Name: Water Mat
+-  m_Shader: {fileID: -6465566751694194690, guid: 8ae9e99e34bcdfc43bfab782d3bcef2d,
+-    type: 3}
++  m_Shader: {fileID: -6465566751694194690, guid: 8ae9e99e34bcdfc43bfab782d3bcef2d, type: 3}
+   m_Parent: {fileID: 0}
+   m_ModifiedSerializedProperties: 0
+   m_ValidKeywords: []
+@@ -32,7 +31,8 @@ Material:
+   m_DoubleSidedGI: 0
+   m_CustomRenderQueue: -1
+   stringTagMap: {}
+-  disabledShaderPasses: []
++  disabledShaderPasses:
++  - MOTIONVECTORS
+   m_LockedProperties: 
+   m_SavedProperties:
+     serializedVersion: 3
+@@ -137,3 +137,4 @@ Material:
+     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
+     - _Water_Color: {r: 0.15294117, g: 0.7922205, b: 0.7960784, a: 1}
+   m_BuildTextureStacks: []
++  m_AllowLocking: 1
+diff --git a/t2d Araro.mat b/t2d Araro.mat
+index 19ff50a7b4cce6a7c99dd1e5acdc2c884fdda6f7..ee451107e596d4ee9a0f94abe87f581a7019ba38 100644
+--- a/t2d Araro.mat	
++++ b/t2d Araro.mat	
+@@ -12,7 +12,7 @@ MonoBehaviour:
+   m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
+   m_Name: 
+   m_EditorClassIdentifier: 
+-  version: 7
++  version: 10
+ --- !u!21 &2100000
+ Material:
+   serializedVersion: 8
+@@ -21,18 +21,19 @@ Material:
+   m_PrefabInstance: {fileID: 0}
+   m_PrefabAsset: {fileID: 0}
+   m_Name: t2d Araro
+-  m_Shader: {fileID: -6465566751694194690, guid: fb663ba47272c2943bbe92854e617f7c,
+-    type: 3}
++  m_Shader: {fileID: -6465566751694194690, guid: fb663ba47272c2943bbe92854e617f7c, type: 3}
+   m_Parent: {fileID: 0}
+   m_ModifiedSerializedProperties: 0
+   m_ValidKeywords: []
+-  m_InvalidKeywords: []
+-  m_LightmapFlags: 0
++  m_InvalidKeywords:
++  - _EMISSION
++  m_LightmapFlags: 2
+   m_EnableInstancingVariants: 0
+   m_DoubleSidedGI: 0
+   m_CustomRenderQueue: -1
+   stringTagMap: {}
+-  disabledShaderPasses: []
++  disabledShaderPasses:
++  - MOTIONVECTORS
+   m_LockedProperties: 
+   m_SavedProperties:
+     serializedVersion: 3
+@@ -81,3 +82,4 @@ Material:
+     - _Vector4: {r: 0, g: 0, b: 0, a: 0}
+     - _scale: {r: 1, g: 1, b: 0, a: 0}
+   m_BuildTextureStacks: []
++  m_AllowLocking: 1

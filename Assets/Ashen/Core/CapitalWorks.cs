@@ -23,7 +23,7 @@ namespace Ashen
         };
         public static readonly Discovery[] Tree={
             new Discovery("Очистка","+8 феррита в каждом рейсе добытчика в бою",35,1,1),
-            new Discovery("Караваны","До 120 феррита со склада перед боем",55,5,1,2),
+            new Discovery("Резерв","До 120 феррита со склада перед боем",55,5,1,2),
             new Discovery("Разработка","Готовый рудник в начале наступления",90,2,1,6),
             new Discovery("Подготовка","+10% базового здоровья всей пехоте",35,3,1),
             new Discovery("Укрепления","+20% прочности полевым зданиям, кроме штаба",55,0,2,3),
@@ -36,34 +36,46 @@ namespace Ashen
         public int labRank,drills,orbital,storage,technologies;
         public int Capacity=>DepotLimit+storage*50;
         public int MaxOre=>Learned(Convoys)?120:80;
-        public int FacilityLevel(int id)=>id switch {
+        public int FacilityLevel(int id)=>currentBase==null?HomeLevel(id):currentBase.levels[id];
+        int HomeLevel(int id)=>id switch {
             0=>1+upgrades[1],1=>1+labRank,2=>upgrades[3],3=>1+drills,
             4=>upgrades[2],5=>upgrades[0],6=>orbital,7=>storage,
             _=>throw new ArgumentOutOfRangeException(nameof(id))
         };
         public int FacilityMax(int id)=>id==0?4:3;
+        // Credit already paid in campaigns that used fixed districts.
+        public int clearedSites;
+        const int OuterSites = (1 << 4) | (1 << 6);
+        int LandCredit(int id)=>currentBase!=null || (clearedSites & (1<<id))==0 ? 0 : id==4?15:20;
         public int BuildCost(int id)
         {
             int level=FacilityLevel(id);
             if(level>=FacilityMax(id))return 0;
             if(OldIndex[id]>=0)return Cost(OldIndex[id]);
-            return id switch {1=>45+35*labRank,3=>45+35*drills,6=>70+35*orbital,7=>30+25*storage,_=>throw new ArgumentOutOfRangeException(nameof(id))};
+            return id switch {
+                1 or 3=>45+35*(level-1),
+                6=>70+35*level-(level==0?LandCredit(id):0),
+                7=>30+25*level,_=>throw new ArgumentOutOfRangeException(nameof(id))
+            };
         }
         public bool Build(int id)
         {
             if((uint)id>=Facilities.Length || PendingTruck>=0)return false;
-            if(OldIndex[id]>=0)return Improve(OldIndex[id]);
+            return FacilityLevel(id)>0 ? BuyFacility(id) : PlaceBuilding(id,SuggestSite(id));
+        }
+        bool BuyFacility(int id)
+        {
             int cost=BuildCost(id);
-            if(cost<=0||alloy<cost)return false;
+            if(cost<=0||!SpendOnBase(cost))return false;
+            if(currentBase!=null){currentBase.levels[id]++;return true;}
             switch(id)
             {
                 case 1:labRank++;break;
                 case 3:drills++;break;
                 case 6:orbital++;break;
                 case 7:storage++;break;
-                default:throw new InvalidOperationException("Отсутствует проект здания.");
+                default:upgrades[OldIndex[id]]++;break;
             }
-            alloy-=cost;
             return true;
         }
 
@@ -80,7 +92,7 @@ namespace Ashen
             if(id%3!=0&&!Learned(id-1))return "Сначала изучите «"+TechName(id-1)+"»";
             var node=Tree[id];
             if(node.Region>=0&&!Owns(node.Region))return "Захватите регион «"+Map[node.Region].Name+"»";
-            if(FacilityLevel(node.Facility)<node.Level)
+            if(!ResearchFacility(node,false))
                 return "Требуется «"+Facilities[node.Facility]+"» ур. "+node.Level;
             if(alloy<node.Price)return "Не хватает сплава · "+(node.Price-alloy);
             return null;
@@ -93,12 +105,16 @@ namespace Ashen
         }
         void CheckCity()
         {
+            CheckGear();
+            CheckLayout(null);
+            CheckBases();
+            if((clearedSites & ~OuterSites)!=0)throw new InvalidOperationException("Ошибка в данных территории Причала.");
             if((uint)labRank>2||(uint)drills>2||(uint)orbital>3||(uint)storage>3||
                (uint)technologies>=(1u<<Tree.Length))throw new InvalidOperationException("Ошибка в данных главной базы.");
             for(int i=0;i<Tree.Length;i++)if(Learned(i))
             {
                 var d=Tree[i];
-                if(i%3!=0&&!Learned(i-1) || FacilityLevel(d.Facility)<d.Level ||
+                if(i%3!=0&&!Learned(i-1) || !ResearchFacility(d,true) ||
                    d.Region>=0 && (claimed & (1<<d.Region))==0)
                     throw new InvalidOperationException("Неверное состояние исследований.");
             }

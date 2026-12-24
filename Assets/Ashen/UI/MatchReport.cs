@@ -104,7 +104,7 @@ namespace Ashen
                 if(truck.From<0)continue;
                 active++;
                 if(truck.Blocked(War))cut++;
-                if(truck.To==0 && CampaignState.Foundry(truck.From))income+=truck.delivered;
+                if(truck.To==0 && truck.Metal)income+=truck.delivered;
                 else stored+=truck.delivered;
                 lost+=truck.lost;
             }
@@ -156,7 +156,7 @@ namespace Ashen
                 warningIcon.Mark=Insignia.Menu;
                 confirmTitle.text=game.War==null?"ВЕРНУТЬСЯ В МЕНЮ?":"ОТСТУПИТЬ?";
                 confirmText.text=game.War==null?"Текущий бой завершится без сохранения.":
-                    game.Defending?"Потеряете регион и потратите ход.":"Ход будет потрачен. Караваны останутся на месте.";
+                    game.Defending?"Потеряете регион и потратите ход.":War.CaravansUnlocked?"Ход будет потрачен. Караваны останутся на месте.":"Отступление займёт один ход.";
                 confirmLabel.text=game.War==null?"ВЫЙТИ":"ОТСТУПИТЬ";
             }
             popup.gameObject.SetActive(true);

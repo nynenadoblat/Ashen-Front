@@ -40,8 +40,8 @@ namespace Ashen
         public CampaignState(int team){this.team=team;}
         public static CampaignState NewCampaign(int team)
         {
-            var state=new CampaignState(team){held=3,claimed=3,alloy=60};
-            state.ore[0]=60;state.parts[1]=45;
+            var state=new CampaignState(team){alloy=60,locations=StartingLayout()};
+            state.ore[0]=60;
             return state;
         }
         public bool Owns(int id)=>id>=0 && id<Map.Length && (held&(1<<id))!=0;
@@ -49,13 +49,18 @@ namespace Ashen
         {
             get {int total=0;for(int n=held;n!=0;n&=n-1)total++;return total;}
         }
-        public int Rank=>1+upgrades[0]+upgrades[1]+upgrades[2]+upgrades[3]+labRank+drills+orbital+storage;
+        public int Rank=>currentBase?.Rank??HomeRank;
+        int HomeRank=>1+upgrades[0]+upgrades[1]+upgrades[2]+upgrades[3]+labRank+drills+orbital+storage;
         public int MaxLevel(int i)=>3;
-        public int Cost(int i)=>55+40*upgrades[i];
+        public int Cost(int i)
+        {
+            int level=currentBase==null?upgrades[i]:LocalBonus(BaseRegion,Array.IndexOf(OldIndex,i));
+            return 55+40*level-(i==2 && level==0?LandCredit(4):0);
+        }
         public bool Improve(int i)
         {
-            if(PendingTruck>=0||i<0||i>=upgrades.Length||upgrades[i]>=MaxLevel(i)||alloy<Cost(i))return false;
-            alloy-=Cost(i);upgrades[i]++;return true;
+            int id=Array.IndexOf(OldIndex,i);
+            return i>=0 && id>=0 && Build(id);
         }
         public bool CanAttack(int id)
         {
@@ -63,8 +68,8 @@ namespace Ashen
             foreach(int near in Map[id].Links)if(Owns(near))return true;
             return false;
         }
-        public bool CanPlay(int id)=>PendingTruck<0&&(CanAttack(id)||(id>0&&id==threat));
-        public int Reward(int id)=>(id==threat?45:(claimed&(1<<id))==0?Map[id].Reward:30)+10*orbital;
+        public bool CanPlay(int id)=>PendingTruck<0&&((id>0&&id==threat)||CanAttack(id));
+        public int Reward(int id)=>(id==threat?45:(claimed&(1<<id))==0?Map[id].Reward:30)+10*(orbital+(CanAttack(id)||Owns(id)?LocalBonus(Staging(id),6):0));
         public int KeyRegion
         {
             get
@@ -131,9 +136,17 @@ namespace Ashen
             parts[staging]-=Math.Min(parts[staging],35);
             if(won)
             {
+                if(!CaravansUnlocked)news="Регион захвачен. Открыты караваны.";
                 held|=1<<id;claimed|=1<<id;
                 if(id!=threat)garrison[id]=Keep(player);
             }
+            return CompleteTurn(id,won,withdrawal,payment,ref news);
+        }
+
+        // A supply turn shares deadlines, production, freight and the enemy action
+        // with a battle, without consuming staging stock or paying victory rewards.
+        int CompleteTurn(int id,bool won,bool withdrawal,int payment,ref string news)
+        {
             if(threat!=-1)
             {
                 if(won && (id==threat || id==origin || id==Capital || (EnemyNetwork&(1<<origin))==0))
@@ -143,6 +156,7 @@ namespace Ashen
                 }
                 else if(id==threat || deadline==turn)
                 {
+                    if(BaseRegion==threat)currentBase=null;
                     held&=~(1<<threat);garrison[threat]=ore[threat]=parts[threat]=0;
                     news="Потерян регион «"+Map[threat].Name+"».";
                     EndThreat();

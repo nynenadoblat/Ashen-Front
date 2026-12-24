@@ -13,6 +13,10 @@ namespace Ashen
         public int model;
         public int[] ranks=new int[4],path=Array.Empty<int>();
         public bool returning;
+        // Old saves always transported the source's production.
+        public bool alternateCargo;
+        public bool Metal=>CampaignState.Foundry(From)!=alternateCargo;
+        public bool TreasuryRun=>From==0 && Metal;
         public int step,load,delivered,lost,raids;
         // A saved interruption holds the cargo and the unused movement allowance.
         // All new fields have zero defaults so existing campaigns open unchanged.
@@ -36,7 +40,7 @@ namespace Ashen
         {
             if(index!=model || ranks==null || ranks.Length!=4 || path==null ||
                 (path.Length>0 && !state.IsPath(path,false)) || step<0 || step>=Math.Max(1,path.Length) ||
-                (path.Length==0 && (load>0||returning)) || load<0 || load>Stat(1) || (returning&&(load!=0||step==0))
+                (path.Length==0 && (load>0||returning||alternateCargo)) || (TreasuryRun&&!returning&&load==0) || load<0 || load>Stat(1) || (returning&&(load!=0||step==0))
                 || raids<0||raids>1||lost<0||delivered<0||lost+delivered>Stat(1))
                 throw new InvalidOperationException("Повреждён маршрут транспорта.");
             foreach(int rank in ranks)if(rank<0||rank>3)throw new InvalidOperationException("Неверный уровень транспорта.");
@@ -54,6 +58,8 @@ namespace Ashen
     {
         public int[] ore=new int[11],parts=new int[11];
         public Freight[] lines={new Freight(0),new Freight(1),new Freight(2)};
+        // Once unlocked, a cut route must still be accessible for recall.
+        public bool CaravansUnlocked=>(claimed&~1)!=0;
         public int PendingTruck
         {
             get
@@ -65,7 +71,9 @@ namespace Ashen
         public const int DepotLimit=200;
         public static bool Foundry(int id)=>id==1||id==3||id==5||id==7||id==9;
         public static string Goods(int id)=>Foundry(id)?"сплав":"феррит";
-        public int Yield(int id)=>(Foundry(id)?15:25)+5*upgrades[3];
+        public int Yield(int id)=>(Foundry(id)?15:25)+5*(upgrades[3]+LocalBonus(id,2));
+        public int Stock(int id,bool metal)=>metal?(id==0?alloy:parts[id]):ore[id];
+        public int FreeSpace(int id,bool metal)=>metal&&id==0?int.MaxValue:CapacityAt(id)-Stock(id,metal);
         public int Staging(int id)
         {
             if(Owns(id))return id;
@@ -81,13 +89,13 @@ namespace Ashen
         }
         public int OreSpent(int id)=>Math.Min(MaxOre,ore[Staging(id)]);
         public int ArmorSpent(int id)=>Math.Min(35,parts[Staging(id)]);
-        public int StockBonus(int id)=>25*upgrades[0]+OreSpent(id);
+        public int StockBonus(int id)=>25*(upgrades[0]+LocalBonus(Staging(id),5))+OreSpent(id);
         void CheckLogistics()
         {
             if(ore==null||parts==null||ore.Length!=Map.Length||parts.Length!=Map.Length||lines==null||lines.Length!=3)
                 throw new InvalidOperationException("Неверное число складов или машин.");
             for(int i=0;i<Map.Length;i++)
-                if(ore[i]<0||ore[i]>Capacity||parts[i]<0||parts[i]>Capacity)
+                if(ore[i]<0||ore[i]>CapacityAt(i)||parts[i]<0||parts[i]>CapacityAt(i))
                     throw new InvalidOperationException("Ошибка остатков на складе.");
             for(int i=0;i<3;i++)
             {
@@ -119,12 +127,22 @@ namespace Ashen
             }
             return null;
         }
-        public bool Dispatch(int vehicle,int from,int to)
+        public bool Dispatch(int vehicle,int from,int to)=>Dispatch(vehicle,from,to,Foundry(from));
+        public bool Dispatch(int vehicle,int from,int to,bool metal)
         {
-            if(PendingTruck>=0||vehicle<0||vehicle>=lines.Length)return false;
+            if(!CaravansUnlocked||PendingTruck>=0||vehicle<0||vehicle>=lines.Length)return false;
             var route=FindRoute(from,to);
             if(route==null || lines[vehicle].From>=0)return false;
             var truck=lines[vehicle];
+            // Sending treasury metal is always a single prepaid trip, never a standing withdrawal.
+            if(from==0 && metal)
+            {
+                int amount=Math.Min(Math.Min(alloy,truck.Stat(1)),FreeSpace(to,true));
+                if(amount<=0)return false;
+                truck.load=amount;
+                alloy-=amount;
+            }
+            truck.alternateCargo=Foundry(from)!=metal;
             truck.path=route;truck.delivered=truck.lost=truck.raids=0;
             return true;
         }
@@ -133,18 +151,24 @@ namespace Ashen
             if(PendingTruck>=0)throw new InvalidOperationException("Сначала завершите оборону каравана.");
             var c=lines[vehicle];
             if(c.From<0)return;
-            if(Owns(c.From))
+            if(c.TreasuryRun)alloy+=c.load;
+            else if(Owns(c.From))
             {
-                var source=Foundry(c.From)?parts:ore;
-                source[c.From]=Math.Min(Capacity,source[c.From]+c.load);
+                var source=c.Metal?parts:ore;
+                source[c.From]=Math.Min(CapacityAt(c.From),source[c.From]+c.load);
             }
+            Release(c);
+        }
+        static void Release(Freight c)
+        {
+            c.alternateCargo=false;
             c.load=c.step=c.lost=c.delivered=c.raids=0;
             c.returning=false;c.ClearTrace();
             c.path=Array.Empty<int>();
         }
         public bool UpgradeTruck(int vehicle,int stat)
         {
-            if(PendingTruck>=0||vehicle<0||vehicle>=lines.Length||stat<0||stat>3)return false;
+            if(!CaravansUnlocked||PendingTruck>=0||vehicle<0||vehicle>=lines.Length||stat<0||stat>3)return false;
             var truck=lines[vehicle];
             if(truck.ranks[stat]>=3||truck.Price(stat)>alloy)return false;
             alloy-=truck.Price(stat);truck.ranks[stat]++;return true;
@@ -175,7 +199,7 @@ namespace Ashen
             c.ClearTrace();
             if(c.From<0 || c.Blocked(this))return 0;
             c.traceStart=c.step;c.traceReturn=c.returning;
-            var stock=Foundry(c.From)?parts:ore;
+            var stock=c.Metal?parts:ore;
             int budget=c.Stat(0);
             if(c.returning)
             {
@@ -183,6 +207,7 @@ namespace Ashen
                 c.step-=n;budget-=n;
                 c.hasTrace=n>0;
                 if(c.step>0)return 0;
+                if(c.TreasuryRun){Release(c);return 0;}
                 c.returning=false;
             }
             if(budget==0)return 0;
@@ -232,13 +257,34 @@ namespace Ashen
             }
             c.step=Math.Min(c.path.Length-1,c.step+budget);
             if(c.step<c.path.Length-1)return 0;
-            var stock=Foundry(c.From)?parts:ore;
-            bool capital=c.To==0 && Foundry(c.From);
-            c.delivered=capital?c.load:Math.Min(Capacity-stock[c.To],c.load);
+            var stock=c.Metal?parts:ore;
+            bool capital=c.To==0 && c.Metal;
+            c.delivered=capital?c.load:Math.Min(FreeSpace(c.To,c.Metal),c.load);
             if(!capital)stock[c.To]+=c.delivered;
             c.load-=c.delivered;
             if(c.load==0)c.returning=true;
             return capital?c.delivered:0;
+        }
+        public const int ExchangeOre=50,ExchangeAlloy=10;
+        public bool CanAdvanceSupply=>PendingTruck<0&&turn<10000000;
+        public bool AdvanceSupply(bool exchange=false)
+        {
+            if(!CanAdvanceSupply||exchange&&ore[0]<ExchangeOre)return false;
+            if(exchange)
+            {
+                ore[0]-=ExchangeOre;
+                alloy+=ExchangeAlloy;
+            }
+            string news="";
+            CompleteTurn(-1,false,false,0,ref news);
+            return true;
+        }
+
+        public int DepotOutput(int id,int spentOre=0)
+        {
+            if(!Owns(id)||id==threat&&deadline==turn)return 0;
+            int space=FreeSpace(id,Foundry(id))+(id==0?spentOre:0);
+            return Math.Min(space,Yield(id));
         }
         int Trade()
         {
@@ -246,7 +292,7 @@ namespace Ashen
             {
                 if(!Owns(id))continue;
                 var stock=Foundry(id)?parts:ore;
-                stock[id]=Math.Min(Capacity,stock[id]+Yield(id));
+                stock[id]+=DepotOutput(id);
             }
             int income=0;
             foreach(var c in lines)income+=Move(c);

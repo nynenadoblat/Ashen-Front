@@ -32,6 +32,8 @@ namespace Ashen
                     rules.Validate();
                     for (int team = 0; team < 2; team++)
                     {
+                        Opening(rules, team);
+                        Preparation(rules, team);
                         Capital(rules, team);
                         Improvements(rules, team);
                         Invasion(rules, team);
@@ -40,7 +42,7 @@ namespace Ashen
                 finally { UnityEngine.Object.DestroyImmediate(rules); }
                 string storage = CampaignStoreChecks.Run();
                 Check(storage.StartsWith("PASS", StringComparison.Ordinal), storage);
-                return $"PASS | Campaign | {CampaignState.Map.Length} regions, both factions, HQ, garrison, defense, recapture, capital | {timer.ElapsedMilliseconds} ms\n" + storage;
+                return $"PASS | Campaign | {CampaignState.Map.Length} regions, both starts, enemy reinforcements, economy turns, caravan unlock, HQ, garrison, defense, recapture, capital | {timer.ElapsedMilliseconds} ms\n" + storage;
             }
             catch (Exception ex) { return $"FAIL | Campaign | {ex}"; }
         }
@@ -48,6 +50,123 @@ namespace Ashen
         static void Check(bool valid, string label)
         {
             if (!valid) throw new InvalidOperationException(label);
+        }
+
+        // Legacy two-region fixture for checks that rely on a particular turn-one raid roll.
+        internal static CampaignState WithRift(int team)
+        {
+            var s=CampaignState.NewCampaign(team);
+            s.held=s.claimed=3;
+            s.parts[1]=45;
+            return s;
+        }
+
+        static void Opening(BattleRules rules,int team)
+        {
+            foreach(int first in new[]{1,2})
+            {
+                var s=CampaignState.NewCampaign(team);
+                Check(s.held==1&&s.claimed==1&&s.BaseRegion==0&&s.HasBase(0)&&s.Count==1,"Only the home base");
+                Check(s.ore[0]==60&&s.alloy==60&&s.parts[1]==0&&s.CanAttack(1)&&s.CanAttack(2),"Landing resources and targets");
+                Check(!s.CaravansUnlocked&&!s.Dispatch(0,0,first)&&!s.UpgradeTruck(0,0)&&s.alloy==60,"Transport before capture");
+                s.Finish(first,false,null,true,out _);
+                s.Finish(first,false,null,false,out _);
+                Check(!s.CaravansUnlocked&&s.Count==1&&!s.HasBase(first),"Loss or retreat unlocked freight");
+                int amount=s.Finish(first,true,new Faction(0,team,rules),false,out string message);
+                Check(s.Count==2&&s.CaravansUnlocked&&s.Owns(first)&&!s.HasBase(first)&&
+                      amount==CampaignState.Map[first].Reward&&message.Contains("караваны"),"First conquest");
+                Check(s.Stock(first,CampaignState.Foundry(first))==s.Yield(first),"No inherited stock");
+                s=JsonUtility.FromJson<CampaignState>(JsonUtility.ToJson(s));
+                s.Validate();
+                Check(s.CaravansUnlocked&&s.Dispatch(0,first,0)&&s.UpgradeTruck(0,0),"Freight after reload");
+                s.threat=first;s.origin=3;s.deadline=s.turn+1;
+                s.Finish(first,false,null,false,out _);
+                s.Validate();
+                Check(s.Count==1&&s.CaravansUnlocked&&s.lines[0].Blocked(s),"Keep access to stranded truck");
+                s.Recall(0);
+                Check(s.lines[0].From<0&&!s.Dispatch(0,0,first),"Recall after loss");
+            }
+        }
+
+        static void Preparation(BattleRules rules,int team)
+        {
+            var player=new Faction(0,team,rules);
+            foreach(int first in new[]{1,2})
+            foreach(int second in CampaignState.Map[first].Links)
+            {
+                if(second==0)continue;
+                CheckFront(first,second);
+            }
+            CheckFront(1,2);
+            CheckFront(2,1);
+
+            void CheckFront(int first,int second)
+            {
+                var war=CampaignState.NewCampaign(team);
+                Check(!war.Reinforced(first),"Early garrison");
+                war.Finish(first,true,player,false,out _);
+                Check(!war.Reinforced(second),"Second conquest already reinforced");
+                war.Finish(second,true,player,false,out _);
+                Check(war.threat>0&&war.CanPlay(war.threat)&&!war.Reinforced(war.threat),"Defense changed");
+                for(int target=1;target<CampaignState.Map.Length;target++)
+                {
+                    if(!war.CanAttack(target))continue;
+                    Check(war.CanPlay(target)&&war.Reinforced(target),"Offensive unavailable "+target);
+                    using var battle=new Match(rules,team,war.EnemyPlan(target));
+                    battle.Deploy(war,target);
+                    var enemy=battle.sides[1];
+                    Check(enemy.Slots[1].Kind==1&&!enemy.Slots[1].Busy&&enemy.Research[4]==(enemy.Race==0?3:2),"Missing mine or doctrine");
+                    Check((enemy.Slots[8].Kind==2)==(enemy.Race==1),"Wrong faction garrison");
+                    for(int slot=6;slot<=7;slot++)
+                    {
+                        var guard=enemy.Slots[slot];
+                        Check(guard.Kind==2&&guard.Level==2&&!guard.Busy&&guard.Health==1,"Missing barracks II");
+                    }
+                    Check(enemy.Money==rules.opening+war.EnemyOpening(target),"Wrong starting supply");
+                }
+                using(var defense=new Match(rules,team,0))
+                {
+                    defense.Deploy(war,war.threat);
+                    Check(defense.sides[1].Slots[7].Kind<0&&defense.sides[1].Research[4]==0,"Invasion gained a garrison");
+                }
+                var prepared=JsonUtility.FromJson<CampaignState>(JsonUtility.ToJson(war));
+                Check(prepared.Research(CampaignState.Training)&&prepared.BuyGear(0,0)&&prepared.Build(3),"Prepare army");
+                using(var assault=new Match(rules,team,prepared.EnemyPlan(prepared.origin)))
+                {
+                    assault.Deploy(prepared,prepared.origin);
+                    Check(assault.sides[1].Slots[7].Level==2&&assault.sides[1].Research[4]==(team==0?2:3),"Enemy weakened by upgrades");
+                }
+                int origin=war.origin;
+                war.Finish(origin,true,player,false,out _);
+                Check(war.Owns(origin),"Unupgraded victory not credited");
+                war.Validate();
+            }
+
+            var s=CampaignState.NewCampaign(team);
+            s.Finish(1,true,player,false,out _);
+            int before=s.alloy;
+            Check(s.Dispatch(0,1,0)&&s.AdvanceSupply(),"Independent freight");
+            Check(s.turn==3&&s.ore[0]==50&&s.parts[1]==5,"Production or staging debit");
+            Check(s.PendingTruck==0,"Expected raid on the first supply trip");
+            {
+                string pending=JsonUtility.ToJson(s);
+                Check(!s.AdvanceSupply(true)&&pending==JsonUtility.ToJson(s),"Double turn on raid");
+                s=JsonUtility.FromJson<CampaignState>(pending);
+                s.ResolveRaid(0,RaidOutcome.Won);
+            }
+            Check(s.alloy==before+25&&s.turn==3&&s.lines[0].delivered==25,"Shipment settlement");
+            s.Validate();
+
+            s=new CampaignState(team){claimed=7,held=1};
+            Check(s.CanPlay(1)&&s.Reinforced(1)&&!s.AdvanceSupply(true)&&s.turn==1,"Lost territory reset / free exchange");
+            for(int i=0;i<9;i++)Check(s.AdvanceSupply(s.ore[0]>=CampaignState.ExchangeOre),"Recovery turn");
+            Check(s.alloy==40&&s.Research(CampaignState.Training)&&s.CanPlay(1),"Zero-alloy recovery");
+            s.Validate();
+
+            s=new CampaignState(team){held=7,claimed=7,threat=1,origin=4,deadline=2};
+            Check(s.FoundBase(1)&&s.SelectBase(1)&&s.AdvanceSupply()&&s.Owns(1),"Early loss");
+            Check(s.AdvanceSupply()&&!s.Owns(1)&&s.parts[1]==0&&s.BaseRegion==0,"Expired invasion");
+            s.Validate();
         }
 
         static void Graph()

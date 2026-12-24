@@ -66,6 +66,16 @@ namespace Ashen
             War=CampaignState.NewCampaign(Team);LastRegion=-1;News="";
             SaveChanges();
         }
+        public bool SupplyTurn(bool exchange)
+        {
+            if(Phase!=3||War==null||PendingSave&&!SaveChanges())return false;
+            if(!War.AdvanceSupply(exchange))return false;
+            RaidVehicle=-1;
+            Payment=0;
+            News="";
+            SaveChanges();
+            return true;
+        }
         public void Operation(int index)
         {
             if(Phase!=3||!War.CanPlay(index)||(PendingSave&&!SaveChanges()))return;

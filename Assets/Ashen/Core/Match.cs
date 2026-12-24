@@ -82,7 +82,7 @@ namespace Ashen
         public readonly int[] strategy=new int[2];
         public bool AutoPlayer;
         float factoryRate=1,academyRate=1,truckRate=1,vehiclePower=1;
-        int haulBonus,cascadeGuard;
+        int haulBonus,cascadeGuard,companyGear;
         bool drillHealth,strongSites,fastAssembly,flagshipReady;
         public bool FlagshipDeployed {get;private set;}
         public const int FlagshipKind=7,FlagshipTime=30;
@@ -97,8 +97,9 @@ namespace Ashen
             var home=sides[0];var enemy=sides[1];
             home.Money+=state.StockBonus(id);
             home.Slots[0].Max*=1+state.DefenseArmor(id)*.01f;
-            factoryRate+=.08f*state.upgrades[2]+(state.Owns(5)?.1f:0);
-            academyRate+=.15f*state.labRank+(state.Owns(4)?.15f:0);
+            int staging=state.Staging(id);
+            factoryRate+=.08f*(state.upgrades[2]+state.LocalBonus(staging,4))+(state.Owns(5)?.1f:0);
+            academyRate+=.15f*(state.labRank+state.LocalBonus(staging,1))+(state.Owns(4)?.15f:0);
             haulBonus=(state.Learned(CampaignState.Refining)?8:0)+(state.Owns(2)?6:0);
             if(state.Owns(1))truckRate=1.1f;
             if(state.Owns(9))vehiclePower=1.1f;
@@ -107,34 +108,58 @@ namespace Ashen
             fastAssembly=state.Learned(CampaignState.Assembly);
             flagshipReady=state.Learned(CampaignState.Flagship);
             drillHealth=state.Learned(CampaignState.Training);
-            if(drillHealth)
+            companyGear=state.ActiveGear;
+            if(drillHealth || companyGear!=0)
             {
                 // The first HQ batch is already on the field when a campaign is attached.
                 for(int i=0;i<rules.maxPerArmy;i++)
                 {
                     var unit=army[i];
-                    if(unit.hp<=0||unit.kind>=3)continue;
-                    unit.hp=unit.maxHp=unit.maxHp*1.1f;
+                    if(unit.hp<=0)continue;
+                    var profile=CampaignState.Equipped(rules.units[home.Race*6+unit.kind],unit.kind,companyGear,drillHealth);
+                    unit.hp=unit.maxHp=profile.health;
+                    unit.power=profile.power;
                     army[i]=unit;
                 }
             }
-            if(state.drills>0)SpawnGroup(home,1,state.drills,new float2(-4,-34));
+            int troops=state.drills+state.LocalBonus(staging,3);
+            if(troops>0)SpawnGroup(home,1,troops,new float2(-4,-34));
             if(state.Learned(CampaignState.Vanguard))SpawnGroup(home,2,2,new float2(4,-34));
             if(state.Learned(CampaignState.MotorPool))SpawnGroup(home,3,1,new float2(0,-32));
             enemy.Money=math.max(0,enemy.Money+RegionPressure(state,id));
+            if(state.Reinforced(id))
+            {
+                // A functioning second line. These sites can be destroyed like any
+                // other producer and the defender still pays for its later orders.
+                DeployBuilding(enemy,1,1);
+                DeployBuilding(enemy,7,2,2);
+                DeployBuilding(enemy,6,2,2);
+                if(enemy.Race==1)DeployBuilding(enemy,8,2);
+                // Sisters rely on the Oath damage bonus, Orks on the extra camp.
+                enemy.Research[4]=enemy.Race==0?3:2;
+            }
             bool defending=state.threat==id;
             if(defending)DefenseTime=CampaignState.DefenseSeconds;
             int kept=defending?state.garrison[id]:state.Learned(CampaignState.Excavation)?0x11:0;
             while(kept!=0)
             {
-                int slot=(kept>>4)&15,kind=kept&15;
-                home.Money+=Price(home,kind);
-                if(!Order(home,slot,kind))throw new InvalidOperationException("Некорректный гарнизон");
-                var b=home.Slots[slot];
-                b.Paid=0;b.Busy=false;b.Progress=0;
+                DeployBuilding(home,(kept>>4)&15,kept&15);
                 kept>>=8;
             }
         }
+        void DeployBuilding(Faction side,int slot,int kind,int level=1)
+        {
+            var building=side.Slots[slot];
+            for(int i=0;i<level;i++)
+            {
+                side.Money+=i==0?Price(side,kind):UpgradePrice(side,building);
+                if(!Order(side,slot,kind))throw new InvalidOperationException("Некорректный гарнизон");
+                building.Busy=false;
+            }
+            building.Paid=0;
+            building.Progress=0;
+        }
+
         public static int RegionPressure(CampaignState state,int id)=>state.EnemyOpening(id);
         public Match(BattleRules rules,int team,int tactic,Freight convoy=null)
         {
@@ -306,6 +331,10 @@ namespace Ashen
         void SpawnGroup(Faction f,int kind,int n,float2 center)
         {
             var profile=kind==FlagshipKind?CampaignState.FlagshipUnit(f.Race):rules.units[f.Race*6+kind];
+            if(f.Side==0 && DeployedRegion>=0)
+                profile=CampaignState.Equipped(profile,kind,companyGear,drillHealth,f.Research[0]);
+            else if(kind<3)profile.health*=1+.15f*f.Research[0];
+            float life=profile.health;
             int index=f.Side*rules.maxPerArmy, end=index+rules.maxPerArmy;
             float sign=f.Side==0?1:-1;
             for(int j=0;j<n;j++)
@@ -314,7 +343,6 @@ namespace Ashen
                 if(index>=end)break;
                 float2 p=center+new float2((j-(n-1)*.5f)*(profile.radius*2+.25f),0);
                 if(math.abs(p.x)<1.8f && math.abs(p.y)>40)p.x+=(j%2==0?1:-1)*3.6f;
-                float life=profile.health*(kind<3?1+.15f*f.Research[0]+(drillHealth&&f.Side==0?.1f:0):1);
                 army[index++]=new Soldier{pos=p,prev=p,aim=new float2(0,sign),hp=life,maxHp=life,
                     power=profile.power,range=profile.range,delay=profile.period,speed=profile.speed,
                     radius=profile.radius,side=f.Side,kind=kind,shot=-1,id=++serial,reload=.04f*j};

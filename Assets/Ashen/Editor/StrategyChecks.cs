@@ -74,7 +74,7 @@ namespace Ashen
             }
             Reject(s => s.enemyReserve = -1);
             Reject(s => s.enemyReserve = CampaignState.MaxReserve + 1);
-            Reject(s => s.enemyForts = 1 << 1);
+            Reject(s => s.enemyForts = 1);
             Reject(s => s.enemyWorks = 1 << CampaignState.Map.Length);
             Reject(s => s.enemyFocus = CampaignState.Map.Length);
             Reject(s => s.enemyMove = (EnemyMove)(-1));
@@ -240,7 +240,7 @@ namespace Ashen
         // when the frontline has shrunk to the capital's two adjacent provinces.
         static string Campaign(Supply supply, Faction player, out int raids)
         {
-            var s = CampaignState.NewCampaign(player.Race);
+            var s = CampaignChecks.WithRift(player.Race);
             Check(s.Dispatch(0, 1, 0), "Test route");
             raids = 0;
             int moves = 0;

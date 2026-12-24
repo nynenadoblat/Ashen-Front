@@ -77,7 +77,7 @@ namespace Ashen
                 s.Recall(0);
             }
             var start = CampaignState.NewCampaign(0);
-            Check(start.ore[0] == 60 && start.parts[1] == 45 && !start.Dispatch(0, 0, 2) &&
+            Check(start.ore[0] == 60 && start.parts[1] == 0 && !start.CaravansUnlocked && !start.Dispatch(0, 0, 2) &&
                   !start.Dispatch(0, 2, 0) && !start.Dispatch(3, 0, 1), "Starting depots or invalid dispatch");
             return n * (n - 1);
         }
@@ -142,7 +142,7 @@ namespace Ashen
             // Same turn, route and model in each trial. Only the purchased stat changes.
             Freight Trial(int turn, int stat)
             {
-                var s = CampaignState.NewCampaign(0);
+                var s = CampaignChecks.WithRift(0);
                 s.turn = turn; s.alloy = 150;
                 if (stat >= 0) for (int i = 0; i < 3; i++) Check(s.UpgradeTruck(1, stat), "Guard upgrade");
                 Check(s.Dispatch(1, 1, 0), "Raid fixture");

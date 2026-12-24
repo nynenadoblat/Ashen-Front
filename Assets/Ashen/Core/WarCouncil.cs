@@ -69,7 +69,14 @@ namespace Ashen
             return without & ~Flood(Capital,without);
         }
         public int RevenueLostBy(int id)=>EnemyIncome-IncomeFrom(Flood(Capital,~(held|(1<<id))));
-        public int DefenseArmor(int id)=>15*upgrades[1]+ArmorSpent(id)+(threat==id&&Owns(6)?20:0);
+        public int DefenseArmor(int id)=>15*(upgrades[1]+LocalBonus(Staging(id),0))+ArmorSpent(id)+(threat==id&&Owns(6)?20:0);
+        // The enemy mobilizes after two distinct conquests. Equipment, research
+        // and losing or retaking a province never change this deployment.
+        public bool Reinforced(int id)
+        {
+            int conquered=claimed&~1;
+            return (conquered&(conquered-1))!=0 && CanAttack(id);
+        }
         public int EnemyOpening(int id)
         {
             int pressure=Map[id].Pressure-(Owns(7)?20:0);

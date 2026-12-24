@@ -38,7 +38,7 @@ namespace Ashen
         static void Test(BattleRules rules,int team)
         {
             const int region=2;
-            var state=CampaignState.NewCampaign(team);
+            var state=CampaignChecks.WithRift(team);
             Verify(state.Dispatch(0,1,0),"Prepare ambush");
             using var attack=new Match(rules,team,0);
             attack.Deploy(state,region);

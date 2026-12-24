@@ -108,7 +108,7 @@ namespace Ashen
             raidPortrait.texture=LoadChart("Rover"+id);
             int edge=finished?c.traceStart:c.step;
             raidLine.text=PlaceName(c.path[edge])+"    /    "+PlaceName(c.path[edge+1]);
-            string goods=CampaignState.Goods(c.From);
+            string goods=c.Metal?"сплав":"феррит";
             raidCargo.text=Freight.Titles[id]+"    /    "+goods+"   "+(c.load+c.delivered)+(finished?" из "+(c.load+c.delivered+c.lost):"");
             if(finished)
             {
@@ -138,6 +138,8 @@ namespace Ashen
             if(!showingOutcome)return;
             if(game.PendingSave&&!game.SaveChanges()){raidNote.text=game.SaveProblem;return;}
             showingOutcome=false;
+            // Freight involved in a raid is credited only after the encounter.
+            if(supplyReceipt!=null&&War.PendingTruck<0)supplyReceipt=SupplyResult();
             UpdateBoard();
             PlayTravel();
         }

@@ -54,6 +54,7 @@ namespace Ashen
             audioFx=gameObject.AddComponent<FrontSound>();
             view=new FieldView(valley,Rules.maxPerArmy);
             rotation=Quaternion.Euler(Rules.tilt,-Rules.turn,0);
+            lens.orthographic=false;
             lens.fieldOfView=44;
             lens.farClipPlane=380;
             lens.nearClipPlane=.22f;

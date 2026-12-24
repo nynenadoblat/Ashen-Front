@@ -12,7 +12,8 @@ namespace Ashen
         RectTransform atlas,board,bodyMap,basePage,brief,nav,activity,ledger;
         LabelText mapTitle,mapBalance,mapTurn,mapStatus,menuError;
         LabelText regionName,regionClass,regionSummary,regionBonus,objective,orderCaption;
-        FrontGlyph order,backMap,mapShade;
+        FrontGlyph order,backMap,mapShade,regionAction,regionInfo;
+        LabelText regionActionText;
         readonly FrontGlyph[] tabs=new FrontGlyph[3];
         readonly LabelText[] tabText=new LabelText[3];
         readonly FrontGlyph[] nodes=new FrontGlyph[11], nodeIcons=new FrontGlyph[11];
@@ -44,16 +45,21 @@ namespace Ashen
 
             nav=Area(board,"Navigation",0,-86,790,172,.5f,1);
             backMap=Key(nav,"LeaveMap",-350,40,78,74,()=>{
+                if(page==2){if(Blueprint.Active)CancelPlan();else if(CityViewOpen && site<0)Page(0);else CityHome();return;}
+                if(page==1){if(garage){garage=false;UpdateBoard();}else Page(0);return;}
                 if(game.PendingSave&&!game.SaveChanges()){UpdateBoard();return;}
                 game.Menu();
             });
             var arrow=Glyph(backMap.rectTransform,Insignia.Arrow,0,0,39,39,Paper);
             arrow.rectTransform.localEulerAngles=new Vector3(0,0,180);
             mapTitle=Label(nav,"ГЕФЕСТ",-184,47,210,46,35,Paper,true,TMPro.TextAlignmentOptions.Left);
-            mapTurn=Label(nav,"",68,41,245,61,29,Muted,true);
+            var supply=Key(nav,"SupplyTurn",62,42,264,76,OpenSupply);
+            Paint(supply,Panel,Sea);
+            Label(supply.rectTransform,"ХОД БЕЗ БОЯ",0,14,244,35,25,Sea,true);
+            mapTurn=Label(supply.rectTransform,"",0,-17,244,31,21,Paper,true);
             Glyph(nav,Insignia.Crystal,224,44,39,39,Amber);
             mapBalance=Label(nav,"",313,45,134,45,31,Amber,true);
-            string[] pages={"КАРТА","ТОРГОВЛЯ","БАЗА"};
+            string[] pages={"КАРТА МИРА","КАРАВАНЫ","БАЗА"};
             for(int i=0;i<3;i++)
             {
                 int tab=i;
@@ -108,6 +114,7 @@ namespace Ashen
             DrawHeadquarters();
             DrawTrade();
             DrawIntelligence();
+            DrawSupply();
             DrawRaidChoice();
         }
         static Texture2D LoadChart(string name)
@@ -119,8 +126,8 @@ namespace Ashen
         static Vector2 Coords(int i)=>Vector2.Scale(Place(i).Point-new Vector2(.5f,.5f),new Vector2(800,900));
         void EnterMap()
         {
-            techPage=false;site=0;discovery=0;
-            region=War.threat>0?War.threat:game.LastRegion>0?game.LastRegion:War.CanAttack(2)?2:War.KeyRegion;
+            discovery=0;
+            region=War.threat>0?War.threat:game.LastRegion>0?game.LastRegion:!War.CaravansUnlocked?0:War.CanAttack(2)?2:War.KeyRegion;
             truckId=0;source=destination=-1;
             for(int i=0;i<War.lines.Length;i++)
                 if(War.lines[i].From>=0){truckId=i;break;}
@@ -131,6 +138,13 @@ namespace Ashen
         }
         void Page(int index)
         {
+            if(index==1&&!War.CaravansUnlocked)return;
+            supplyLayer.gameObject.SetActive(false);
+            supplyReceipt=null;
+            Blueprint.Reset();
+            fromCatalog=false;
+            cityScreen=CityScreen.Yard;
+            site=-1;
             supplyView=false;
             intelligence.gameObject.SetActive(false);
             page=index;garage=false;confirmTruck=false;
@@ -140,27 +154,39 @@ namespace Ashen
         }
         void TouchRegion(int id)
         {
+            supplyReceipt=null;
             if(page==1){ChooseStop(id);return;}
             region=id;UpdateBoard();
         }
         void UpdateBoard()
         {
+            bool freight=War.CaravansUnlocked;
+            tabs[1].gameObject.SetActive(freight);
             for(int i=0;i<3;i++)
             {
+                tabs[i].rectTransform.anchoredPosition=new Vector2((i-1)*(freight?262:196),-42);
+                tabs[i].rectTransform.sizeDelta=new Vector2(freight?254:384,77);
                 Paint(tabs[i],page==i?Accent:Panel,page==i?Paper:Steel);
                 tabText[i].color=page==i?Ink:Muted;
             }
             mapTitle.color=Accent;
-            mapTitle.text=page==2?"ПРИЧАЛ":"ГЕФЕСТ";
-            mapTurn.text=page==2?"БАЗА   /   УР. "+War.Rank:"ХОД "+War.turn+"   /   "+War.Count+" из 11";
-            mapShade.color=page==2&&!techPage?Color.clear:Hex(0x0A1218);
-            if(page!=2||techPage)game.ViewCity(null,-1);
-            mapBalance.text=War.alloy.ToString();
+            tabText[2].text="БАЗА · "+PlaceName(War.BaseRegion).ToUpper();
+            mapTitle.text=page==2?PlaceName(War.BaseRegion).ToUpper():"ГЕФЕСТ";
+            mapTurn.text="Ход "+War.turn+"   ·   "+War.Count+" из 11";
+            bool yardVisible=page==2 && CityViewOpen;
+            nav.gameObject.SetActive(!yardVisible);
+            activity.gameObject.SetActive(!yardVisible||Blueprint.Active||YardAlert);
+            mapShade.raycastTarget=!yardVisible;
+            mapShade.color=yardVisible?Color.clear:Hex(0x0A1218);
+            if(!yardVisible)game.ViewCity(null,-1,catalog:page==2 && cityScreen==CityScreen.Buildings);
+            mapBalance.text=(page==2&&cityScreen==CityScreen.Buildings?War.BaseAlloy:War.alloy).ToString();
             string alert=War.threat<0?null:"Атака из «"+PlaceName(War.origin)+"» на «"+PlaceName(War.threat)+"» · "+TimeLeft(War.deadline-War.turn+1);
-            mapStatus.text=game.SaveProblem??(supplyView?"Сеть врага   /   Доход +"+War.EnemyIncome+" за ход   /   Выйти":alert??(page==1?TradeHint():
-                page==2?techPage?"Исследования сохраняются при потере региона":"Выберите здание или площадку для постройки":
+            mapStatus.text=game.SaveProblem??(supplyView?"Сеть врага   /   Доход +"+War.EnemyIncome+" за ход   /   Выйти":alert??(page!=2||PortOverview?supplyReceipt:null)??(page==1?TradeHint():
+                page==2?CityStatus():
+                !freight&&War.turn==1?"Выберите цель для захвата — Разлом или Полюс":
                 War.Owns(10)?"Столица взята. Гефест ваш.":War.EnemyReport()));
-            mapStatus.color=game.PendingSave||alert!=null?Ember:Muted;
+            mapStatus.color=game.PendingSave||alert!=null?Ember:
+                supplyReceipt!=null?Sea:Muted;
             ArrangeReplay();
             bodyMap.gameObject.SetActive(page!=2&&!garage);
             brief.gameObject.SetActive(page==0);
@@ -193,7 +219,14 @@ namespace Ashen
                 nav.localScale=activity.localScale=Vector3.one;
                 nav.anchoredPosition=new Vector2(0,-86);activity.anchoredPosition=new Vector2(0,-205);
             }
-            float sheetH=page==1?522:BriefHeight;
+            if(page==2 && CityViewOpen)
+            {
+                top=activity.gameObject.activeSelf?188:112;
+                activity.localScale=Vector3.one;
+                activity.anchoredPosition=new Vector2(0,-150);
+                available=safeH-top-12;
+            }
+            float sheetH=page==1?TradeHeight:BriefHeight;
             sheetWidth=wide?Mathf.Min(safeW*.53f,790):Mathf.Min(safeW-30,780);
             float deckScale=sheetWidth/780;
             float mapScale;
@@ -217,6 +250,7 @@ namespace Ashen
             bodyMap.localScale=Vector3.one*mapScale;
             hangar.anchoredPosition=new Vector2(0,-top*.5f+4);
             hangar.localScale=Vector3.one*Mathf.Min((safeW-24)/780,available/920);
+            supplyCard.localScale=Vector3.one*Mathf.Min(1,(safeW-24)/756,(safeH-28)/636);
             if(intelCard!=null)intelCard.localScale=Vector3.one*Mathf.Min(1,(safeW-22)/762,(safeH-22)/1010);
             if(page==2)ArrangeCity(top,available);
         }
@@ -236,7 +270,7 @@ namespace Ashen
                 Paint(nodes[i],glow?tint:Ink,tint);
                 nodeIcons[i].color=glow?Ink:tint;
                 nodeIcons[i].Mark=page==1&&!ours?Insignia.Lock:i==War.threat?Insignia.Target:
-                    i==0?Insignia.Headquarters:i==10?Insignia.Fortress:CampaignState.Foundry(i)?Insignia.Factory:Insignia.Mine;
+                    War.HasBase(i)?Insignia.Headquarters:i==10?Insignia.Fortress:CampaignState.Foundry(i)?Insignia.Factory:Insignia.Mine;
                 nodeNames[i].color=glow?Paper:tint;
                 ShowRouteBadge(i,network,glow,tint);
                 foreach(int j in Place(i).Links)
@@ -276,9 +310,16 @@ namespace Ashen
             provincePerk=Label(brief,"",0,13,730,43,27,Sea,true);
             regionSummary=Label(brief,"",0,-31,728,44,25,Paper,true);
             regionBonus=Label(brief,"",0,-73,732,45,24,Muted);
-            var info=Key(brief,"OpenIntel",-246,-151,235,88,OpenIntelligence);
+            var info=regionInfo=Key(brief,"OpenIntel",-246,-151,235,88,OpenIntelligence);
             Paint(info,Slate,Sea);
             Label(info.rectTransform,"СВОДКА",0,0,214,60,28,Sea,true);
+            regionAction=Key(brief,"RegionAction",-76,-151,204,88,()=>{
+                if(War.PendingTruck>=0||!War.Owns(region))return;
+                if(War.threat==region)OpenRegionBase();
+                else BaseRoutes(region,false);
+            });
+            Paint(regionAction,Slate,Sea);
+            regionActionText=Label(regionAction.rectTransform,"",0,0,194,62,25,Sea,true);
             order=Key(brief,"Orders",124,-151,478,88,OrderRegion);
             orderCaption=Label(order.rectTransform,"",0,0,459,70,27,Ink,true);
         }
@@ -294,25 +335,37 @@ namespace Ashen
                     regionClass.text=node.Terrain+"   /   "+War.TechName(i);
             regionArt.texture=ProvinceTexture(region);
             provincePerk.color=own?Sea:Amber;
-            provincePerk.text=CampaignState.Advantages[region];
+            provincePerk.text=region==0&&!War.CaravansUnlocked?"Здесь можно строить и улучшать здания":CampaignState.Advantages[region];
             objective.color=defend?Ember:own?Sea:play?Amber:Muted;
             objective.text=defend?"ПОД УДАРОМ":own?"НАШ РЕГИОН":play?"ДОСТУПЕН":"ЗА ФРОНТОМ";
+            bool reinforced=War.Reinforced(region);
+            if(reinforced)objective.text="СИЛЬНЫЙ ГАРНИЗОН";
             if(!own)objective.text+=EnemyTag(region);
+            bool actions=own&&!supplyView&&War.CaravansUnlocked;
+            regionAction.gameObject.SetActive(actions);
+            regionInfo.rectTransform.anchoredPosition=new Vector2(actions?-278:-246,-151);
+            regionInfo.rectTransform.sizeDelta=new Vector2(actions?171:235,88);
+            order.rectTransform.anchoredPosition=new Vector2(actions?201:124,-151);
+            order.rectTransform.sizeDelta=new Vector2(actions?326:478,88);
+            orderCaption.rectTransform.sizeDelta=new Vector2(actions?312:459,70);
+            regionActionText.text=defend?(War.HasBase(region)?"К БАЗЕ":"ОСНОВАТЬ"):"КАРАВАНЫ";
+            if(own&&!defend)objective.text=War.HasBase(region)?"БАЗА   /   УР. "+War.BaseRank(region):"ОСНОВАНИЕ БАЗЫ БЕСПЛАТНО";
             if(supplyView){ShowNetwork();return;}
             if(play)
             {
                 var n=War.Staging(region);
                 var power=Match.RegionPressure(War,region);
+                string forces=reinforced?(War.team==0?"   /   Копи и 3 лагеря":"   /   Рудник и 2 казармы"):"";
                 regionSummary.text=defend?"Удержите штаб 1:45 или уничтожьте штаб врага":
-                    "Враг · "+Opponents[War.EnemyPlan(region)]+"    /    Феррит на старте "+Mathf.Max(0,game.Rules.opening+power);
+                    $"Враг · {Opponents[War.EnemyPlan(region)]}   /   {Mathf.Max(0,game.Rules.opening+power)} феррита{forces}";
                 regionBonus.text=$"Склад «{PlaceName(n)}»    +{War.StockBonus(region)} феррита    +{War.DefenseArmor(region)}% штабу";
-                orderCaption.text=(defend?"ОБОРОНЯТЬ":CancelsAttack(region)?"СОРВАТЬ АТАКУ":"НАСТУПАТЬ")+"   /   +"+War.Reward(region)+" СПЛАВА";
+                orderCaption.text=(defend?"ЗАЩИТА":CancelsAttack(region)?"СОРВАТЬ АТАКУ":"НАСТУПАТЬ")+"   /   +"+War.Reward(region)+" СПЛАВА";
             }
             else if(own)
             {
-                regionSummary.text=$"На складе    {War.ore[region]} феррита    /    {War.parts[region]} сплава";
+                regionSummary.text=$"{(region==0?"Казна":"Склад")}   {War.Stock(region,true)} сплава     /     Феррит   {War.ore[region]} из {War.CapacityAt(region)}";
                 regionBonus.text=$"За ход    +{War.Yield(region)} · {CampaignState.Goods(region)}     /     Гарнизон    {War.Retained(region)}";
-                orderCaption.text=region==0?"РАЗВИТИЕ БАЗЫ":"ТОРГОВЫЙ МАРШРУТ";
+                orderCaption.text=War.HasBase(region)?"ОТКРЫТЬ БАЗУ":"ОСНОВАТЬ БАЗУ";
             }
             else
             {
@@ -330,10 +383,17 @@ namespace Ashen
             if(supplyView){Page(0);return;}
             if(War.CanPlay(region)){game.Operation(region);if(game.Phase==3)UpdateBoard();return;}
             if(!War.Owns(region)){region=War.KeyRegion;UpdateBoard();return;}
-            if(region==0){Page(2);return;}
-            for(int i=0;i<3;i++)if(War.lines[i].From<0){truckId=i;break;}
-            Page(1);
-            if(War.lines[truckId].From<0){source=region;destination=-1;pickingSource=false;UpdateBoard();}
+            OpenRegionBase();
+        }
+
+        void OpenRegionBase()
+        {
+            if(!War.HasBase(region))
+            {
+                if(!War.FoundBase(region))return;
+                game.SaveChanges();
+            }
+            if(War.SelectBase(region))Page(2);
         }
     }
 }

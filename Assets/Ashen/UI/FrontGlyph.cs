@@ -8,7 +8,8 @@ namespace Ashen
     {
         Solid, Plate, Fade, Title, Rail, Sisters, Orks, Crystal, Time, Pause, Play, Eye, Close, Arrow,
         Headquarters, Mine, Barracks, Fortress, Factory, Laboratory, Foundry,
-        Plus, Upgrade, Infantry, Armour, Engineering, Tech, Target, Lock, Check, Drop, Menu
+        Plus, Upgrade, Infantry, Armour, Engineering, Tech, Target, Lock, Check, Drop, Menu,
+        Alloy, Hammer, Shield, Caravan, MapAdvance
     }
 
     [RequireComponent(typeof(CanvasRenderer))]
@@ -273,6 +274,31 @@ namespace Ashen
                     Quad(11,6,53,6,34,57,30,57,c); break;
                 case Insignia.Menu:
                     for(int j=0;j<3;j++) Box(7,12+17*j,50,6,c); break;
+                case Insignia.Alloy:
+                    Quad(15,34,22,48,42,48,49,34,c);
+                    Quad(3,14,10,29,27,29,30,14,c);
+                    Quad(34,14,37,29,54,29,61,14,c); break;
+                case Insignia.Hammer:
+                    Bar(10,9,36,35,11,c);
+                    Quad(6,45,21,58,34,58,20,42,c);
+                    Quad(18,42,34,58,53,37,42,26,c);
+                    Bar(42,22,57,37,7,c); break;
+                case Insignia.Shield:
+                    Quad(8,47,32,58,32,5,12,25,c);
+                    Quad(32,58,56,47,52,25,32,5,c);
+                    Quad(32,50,48,42,45,28,32,16,Shade(c,.19f)); break;
+                case Insignia.Caravan:
+                    Box(4,21,34,28,c);
+                    Quad(42,21,42,41,50,41,61,29,c);Box(42,21,19,9,c);
+                    Lozenge(16,13,7,7,c);Lozenge(49,13,7,7,c);
+                    Box(11,8,10,10,c);Box(44,8,10,10,c); break;
+                case Insignia.MapAdvance:
+                    for(int i=0;i<2;i++)
+                    {
+                        int x=9+22*i;
+                        Bar(x,51,x+19,32,8,c);Bar(x+19,32,x,13,8,c);
+                    }
+                    break;
             }
         }
     }

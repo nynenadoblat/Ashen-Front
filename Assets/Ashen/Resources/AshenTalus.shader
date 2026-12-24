@@ -4,6 +4,7 @@ Shader "Ashen/Talus"
     {
         [NoScaleOffset] _Grain ("Clinker", 2D) = "gray" {}
         [HideInInspector] _Biome ("Valley biome", Float) = 0
+        [HideInInspector] _CityBounds ("City perimeter", Vector) = (-19,-19,19,19)
     }
     SubShader
     {
@@ -27,6 +28,7 @@ Shader "Ashen/Talus"
             SAMPLER(sampler_Grain);
             CBUFFER_START(UnityPerMaterial)
                 float _Biome;
+                float4 _CityBounds;
             CBUFFER_END
 
             struct Surface
@@ -62,9 +64,42 @@ Shader "Ashen/Talus"
                 return saturate(.5 - distanceToEdge / aa);
             }
 
+            // The harbour surface is one flat quad in the perimeter mesh. The two
+            // independently scrolling ripples follow the prevailing wind across it.
+            half3 Harbour(float2 pos)
+            {
+                float t = _Time.y;
+                float2 along = float2(dot(pos, float2(.866, .5)), dot(pos, float2(-.5, .866)));
+                float2 drift = along * float2(.074, .48) + float2(t * .027, -t * .063);
+                half3 swell = SAMPLE_TEXTURE2D(_Grain, sampler_Grain, drift).rgb;
+                half3 ripple = SAMPLE_TEXTURE2D(_Grain, sampler_Grain,
+                    along * float2(.13, 1.18) + float2(t * -.039, t * .15) + swell.r * .13).rgb;
+                float south = _CityBounds.y - pos.y;
+                float causeway = max(abs(pos.x - 2) - 3.48, south - 16.2);
+                float pier = max(abs(pos.x + 5.75) - 3.75, abs(south - 6.1) - 3.0);
+                float quay = min(south - 3.25, min(causeway, pier));
+                float coast = min(_CityBounds.z - 4 - pos.x, pos.x - _CityBounds.x + 2);
+                float edge = min(quay, coast);
+                half shallows = 1 - smoothstep(.2, 8, edge + swell.g * 1.15);
+                half3 water = lerp(half3(.064,.216,.29), half3(.128,.474,.504), shallows);
+                water *= .85 + .13 * swell.g + .16 * ripple.r;
+                half glint = smoothstep(.575, .735, .42 * swell.r + .58 * ripple.r);
+                half foam = (1 - smoothstep(.1, .68, abs(edge - swell.g * .6))) * ripple.b;
+                water += half3(.47,.74,.74) * (.39 * glint + .48 * foam);
+                water *= .5 + .5 * smoothstep(0, 1.2, quay);
+                #if !defined(UNITY_COLORSPACE_GAMMA)
+                    water = SRGBToLinear(saturate(water));
+                #endif
+                return water;
+            }
+
             half4 Frag(View i) : SV_Target
             {
                 float3 p = i.world;
+                bool city = _Biome >= 4;
+                float biome = city ? _Biome - 4 : _Biome;
+                if (city && i.tint.r < .01 && i.tint.b > .99)
+                    return half4(MixFog(Harbour(p.xz), i.fog), 1);
                 float2 uv = p.xz + p.y * float2(.47, .71);
                 half3 gravel = SAMPLE_TEXTURE2D(_Grain, sampler_Grain, uv * .123).rgb;
                 half3 grain = SAMPLE_TEXTURE2D(_Grain, sampler_Grain, uv * .61 + float2(.71,.32)).rgb;
@@ -94,7 +129,7 @@ Shader "Ashen/Talus"
                 half3 road = half3(.411, .38, .352);
                 half3 distanceTint = half3(.607, .467, .401);
                 half heat = 0;
-                if (_Biome == 1)
+                if (biome == 1)
                 {
                     road = half3(.356, .403, .452);
                     distanceTint = half3(.573, .674, .752);
@@ -102,14 +137,14 @@ Shader "Ashen/Talus"
                     frost *= saturate(.26 + p.y * .27) * i.tint.a;
                     tint = lerp(tint, half3(.79, .874, .91), frost * .85);
                 }
-                else if (_Biome == 2)
+                else if (biome == 2)
                 {
                     road = half3(.36, .368, .308);
                     distanceTint = half3(.642, .596, .398);
                     half patina = smoothstep(.61, .78, gravel.g) * smoothstep(.46, .71, grain.r);
                     tint = lerp(tint, half3(.22, .472, .426), patina * i.tint.a * .85);
                 }
-                else if (_Biome == 3)
+                else if (biome == 3)
                 {
                     road = half3(.36, .327, .359);
                     distanceTint = half3(.56, .36, .345);
@@ -120,14 +155,28 @@ Shader "Ashen/Talus"
                     heat = (1 - smoothstep(.005, width, fault)) * (.036 / width);
                     heat *= smoothstep(.32, .62, gravel.r) * cliff * i.tint.a * smoothstep(.3, .85, p.y);
                 }
-                if (_Biome == 4)
+                if (city)
                 {
-                    // Only the city has a radial industrial apron and its own street network.
-                    yard = (1 - smoothstep(18.6, 22.6, length(q) + trim)) * i.tint.a;
-                    road = half3(.30, .327, .355);
-                    rut = 0;
+                    // Packed ground takes its palette from the surrounding region.
+                    float2 edge = max(_CityBounds.xy - p.xz, p.xz - _CityBounds.zw);
+                    float wall = max(edge.x, edge.y);
+                    float tunnel = max(abs(p.x - 2) - 2.2, abs(p.z - _CityBounds.y + 7.5) - 7.5);
+                    float apron = min(wall, tunnel);
+                    yard = (1 - smoothstep(.35, 1.55, apron + trim)) * i.tint.a;
+                    float gate = inside(max(abs(p.x - 2) - 2.25, p.z - _CityBounds.y - 2.4), pixel);
+                    half dust = .32 * (gravel.r - .5) + .19 * (grain.r - .5);
+                    half grit = smoothstep(.66, .80, gravel.r);
+                    half3 soil = biome == 1 ? half3(.49,.58,.655) :
+                                 biome == 2 ? half3(.506,.454,.288) :
+                                 biome == 3 ? half3(.39,.31,.337) : half3(.492,.358,.267);
+                    road = soil + half3(.76,.66,.56)*dust;
+                    road += half3(.26,.23,.18)*grit - .033*grain.b;
+                    road *= 1 - .34 * smoothstep(-2.1, .25, wall + trim) * (1 - gate);
+                    rut = gate * inside(abs(abs(p.x - 2) - .72) - .16, pixel + .19);
+                    joint = 0;
+                    rivet = 0;
                     aprons = 0;
-                    wear = max(wear, .86);
+                    wear = 1;
                 }
                 half3 concrete = road * (.85 + .25 * grain.r + .16 * (gravel.r - .5));
                 concrete *= 1 + .051 * aprons - .088 * rut - .29 * visible * joint + .31 * visible * rivet;
@@ -140,7 +189,7 @@ Shader "Ashen/Talus"
                 float rim = inside(abs(q.y - 28.5) - .29, pixel) *
                             inside(frac(q.x * .83 - q.y) - .46, pixel);
                 half markings = saturate((rail + dash + warning * inside(24 - q.y, pixel)) * end + rim);
-                if (_Biome == 4) markings = 0;
+                if (city) markings = 0;
                 tint = lerp(tint, half3(.85, .59, .29), markings * visible * saturate(wear * 1.6 - .52) * yard);
 
                 // Darken fresh excavation by actual depth instead of stamping

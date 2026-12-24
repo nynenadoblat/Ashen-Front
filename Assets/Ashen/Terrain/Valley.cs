@@ -55,7 +55,7 @@ namespace Ashen
         readonly bool[] _changedChunks = new bool[Columns * Rows];
         int? _seed;
         ValleyBiome _biome;
-        bool _city;
+        RectInt _cityBounds;
         NativeArray<Column> _field;
         NativeArray<byte> _layers, _sharp;
         NativeArray<Color32> _colors;
@@ -68,15 +68,28 @@ namespace Ashen
         Vector3 _impact;
 
         public void Generate(int seed, int biome = 0, bool city = false)
+            => GenerateTerrain(seed, biome, city ? new RectInt(-19, -19, 38, 38) : default);
+
+        public void GenerateCity(int seed, RectInt bounds, int biome = 0)
+        {
+            if (bounds.xMin < -28 || bounds.xMin > -19 || bounds.xMax < 19 || bounds.xMax > 28 ||
+                bounds.yMin < -37 || bounds.yMin > -19 || bounds.yMax < 19 || bounds.yMax > 37)
+                throw new ArgumentOutOfRangeException(nameof(bounds));
+            GenerateTerrain(seed, biome, bounds);
+        }
+
+        void GenerateTerrain(int seed, int biome, RectInt bounds)
         {
             if ((uint)biome > (uint)ValleyBiome.Caldera) throw new ArgumentOutOfRangeException(nameof(biome));
+            bool city = bounds.width > 0;
+            bool sameMap = _seed == seed && _biome == (ValleyBiome)biome && _cityBounds.Equals(bounds);
+            if (city && sameMap && _edits.Count == 0 && _inFlight == 0 && _impact.z == 0) return;
             if (!_field.IsCreated) Allocate();
             // Do not upload the last battle's pending meshes. The jobs must still
             // release their read access to the field before we restore its columns.
             CompleteMeshes(upload: false);
             _nextCrater = 0;
             _impact = default;
-            bool sameMap = _seed == seed && _biome == (ValleyBiome)biome && _city==city;
             if (sameMap)
             {
                 if (_edits.Count == 0) return;
@@ -86,15 +99,17 @@ namespace Ashen
             {
                 _seed = null;
                 _biome = (ValleyBiome)biome;
-                // The city uses the foundry palette with a distinct paved yard.
-                _ground.SetFloat("_Biome", city?4:biome);
+                // The upper four palettes share the city surface and tidal basin.
+                _ground.SetFloat("_Biome", city ? 4 + biome : biome);
+                _cityBounds = bounds;
+                var limits = new float4(bounds.xMin, bounds.yMin, bounds.xMax, bounds.yMax);
+                _ground.SetVector("_CityBounds", new Vector4(limits.x, limits.y, limits.z, limits.w));
                 for (int i = 1; i <= ImpactSurface; i++)
                 {
                     int rgb = Palettes[biome, i - 1];
                     _colors[i] = new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
                 }
-                _city=city;
-                new TerrainJob { Field = _field, Offset = SeedOrigin(seed), Biome = _biome, City = city?1:0 }
+                new TerrainJob { Field = _field, Offset = SeedOrigin(seed), Biome = _biome, Bounds = limits }
                     .Schedule(_field.Length, 64).Complete();
             }
 
@@ -107,8 +122,9 @@ namespace Ashen
             CompleteMeshes();
             if (!sameMap)
             {
-                ValleyDetail.Horizon(_horizon, seed, _biome);
-                ValleyDetail.Wayside(_debris, seed, this, _biome,city);
+                ValleyDetail.Horizon(_horizon, seed, _biome, bounds);
+                if (city) ValleyDetail.Perimeter(_debris, seed, this, bounds);
+                else ValleyDetail.Wayside(_debris, seed, this, _biome);
                 _seed = seed;
             }
             _edits.Clear();
@@ -314,7 +330,7 @@ namespace Ashen
         {
             public float2 Offset;
             public ValleyBiome Biome;
-            public int City;
+            public float4 Bounds;
             [WriteOnly] public NativeArray<Column> Field;
             public void Execute(int i)
             {
@@ -327,15 +343,41 @@ namespace Ashen
                 float pad = 1f - math.smoothstep(26f, 28.5f, ap.y);
                 float open = math.smoothstep(4f, 7f, math.cmax(ap)) * pad;
                 float distance = math.max(ap.x - 13.5f, ap.y - 48.5f);
-                if(City!=0)distance=math.length(p)-23.5f;
+                bool city = Bounds.z > 0;
+                if (city)
+                {
+                    // Move each ridge independently. The two-metre exterior strip
+                    // supports the wall foundations. A wider cut clears the south road.
+                    float2 side = math.max(Bounds.xy - p, p - Bounds.zw);
+                    distance = math.cmax(side) - 2.5f;
+                    if (p.y < Bounds.y)
+                        distance = math.min(distance, math.max(math.abs(p.x - 2) - 4, Bounds.y - 17 - p.y));
+                    open = 0;
+                }
                 float ridge = math.smoothstep(0f, 5f, distance + broad * 2.5f) * math.smoothstep(0, 1, distance);
                 float height = open * (.073f * broad + .031f * rough);
                 float cap = 4.3f + 3.4f * noise.snoise(q * new float2(.086f, .061f)) + .82f * rough;
                 float shelf = math.floor(cap * .68f + .5f) / .68f;
                 height += ridge * math.max(.4f, math.lerp(cap, shelf, .72f) + fleck * .42f);
+                if (city)
+                {
+                    // Lower the rock shelf under both piers, keeping the fortifications
+                    // and the entire 15 m convoy causeway at construction height.
+                    float south = Bounds.y - p.y;
+                    float across = math.min(p.x - math.max(-28, Bounds.x - 2) + broad,
+                                            Bounds.z - 4 - p.x + broad * 2.15f + rough);
+                    float basin = math.min(across, math.min(south - 2.3f, 58 - math.abs(p.y) + broad * 1.55f));
+                    float road = math.max(math.abs(p.x - 2) - 3.1f, south - 16.8f);
+                    float cut = math.smoothstep(0, 1.12f, math.min(basin, road));
+                    // Coarse talus is now supplied by the rock groups in ValleyDetail.
+                    // Keep foreground banks low enough to see the quay at a shallow angle.
+                    height = math.lerp(height * (south > 0 ? .39f : .56f), -1.78f, cut);
+                }
                 // One broad low-profile skirt at the edge joins the static skyline.
                 float edge = math.max(ap.x - 28f, ap.y - 60f);
-                height = math.lerp(height, -1f, math.smoothstep(0, 3, edge));
+                float skirt = city ? math.max(math.smoothstep(30, 31.8f, ap.x), math.smoothstep(60, 63, ap.y))
+                                   : math.smoothstep(0, 3, edge);
+                height = math.lerp(height, -1f, skirt);
                 // Only surface IDs vary by biome. Keep pads, navigation, craters
                 // and collision heights identical for any one seed.
                 float mix = broad + .44f * rough + .25f * fleck;

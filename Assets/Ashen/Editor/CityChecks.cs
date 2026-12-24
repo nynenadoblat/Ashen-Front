@@ -31,13 +31,15 @@ namespace Ashen
                     InvalidStates();
                     for (int team = 0; team < 2; team++)
                     {
+                        RegionalBases(rules,team);
                         Purchases(team);
+                        LandAndGear(rules,team);
                         LegacySave(team);
                         Campaign(rules, team);
                     }
                 }
                 finally { UnityEngine.Object.DestroyImmediate(rules); }
-                return $"PASS | City | 2 factions, 8 facilities, 9 technologies, locks, legacy saves, regional loss, flagship on attack and defense, quick match | {timer.ElapsedMilliseconds} ms";
+                return $"PASS | City | 2 factions, 11 bases, inter-base freight, land, gear, 8 facilities, 9 technologies, locks, legacy saves, regional loss, flagship on attack and defense, quick match | {timer.ElapsedMilliseconds} ms";
             }
             catch (Exception e) { return $"FAIL | City | {e}"; }
         }
@@ -45,6 +47,94 @@ namespace Ashen
         static void Check(bool ok, string message)
         {
             if (!ok) throw new InvalidOperationException(message);
+        }
+
+        static void RegionalBases(BattleRules rules,int team)
+        {
+            var s=CampaignChecks.WithRift(team);
+            Check(!s.FoundBase(0)&&!s.FoundBase(2)&&!s.SelectBase(1)&&s.CanAdvanceSupply,"Unavailable base");
+            Check(s.FoundBase(1)&&!s.FoundBase(1)&&s.SelectBase(1),"Found base in Rift");
+            Check(s.Build(7)&&s.ExpandCity(3)&&s.BaseAlloy==0&&s.alloy==60,"Local spending");
+            var site=new Vector2Int(-22,8);
+            Check(s.PlaceBuilding(7,site)&&!s.Build(2)&&s.CapacityAt(1)==250,"Regional layout");
+            Check(s.SelectBase(0)&&s.CityBounds.width==38&&s.Rank==1&&s.FacilityLevel(7)==0,"Independent home");
+            s.Finish(2,true,new Faction(team,0,rules),false,out _);
+            Check(s.FoundBase(2)&&s.SelectBase(2)&&s.BaseAlloy==0,"New conquest");
+            int funds=s.alloy;
+            Check(s.Dispatch(1,0,2,true)&&s.alloy==funds-55,"One treasury load");
+            s.Recall(1);
+            Check(s.alloy==funds&&s.Dispatch(1,0,2,true),"Refund before departure");
+            s=JsonUtility.FromJson<CampaignState>(JsonUtility.ToJson(s));
+            s.Validate();
+            Check(s.lines[1].TreasuryRun&&s.lines[1].load==55&&s.SelectBase(2),"Saved manifest");
+            Check(s.AdvanceSupply(),"Advance freight without attacking");
+            if(s.PendingTruck>=0)s.ResolveRaid(1,RaidOutcome.Won);
+            Check(s.BaseAlloy==55&&s.Build(2)&&s.Yield(2)==30&&s.Yield(0)==25,"Build from shipment");
+            Check(s.AdvanceSupply(),"Advance freight without attacking");
+            Check(s.lines[1].From<0&&s.alloy==funds-55,"No repeat debit");
+            s.threat=1;s.origin=4;s.deadline=s.turn+1;
+            Check(s.SelectBase(1),"Select threatened base");
+            s.Finish(1,false,null,false,out _);
+            Check(!s.HasBase(1)&&s.BaseRegion==0&&!s.SelectBase(1)&&!s.FoundBase(1),"Lost base");
+            s.Validate();
+            s.Finish(1,true,new Faction(team,0,rules),false,out _);
+            Check(s.SelectBase(1)&&s.CityPosition(7)==site&&s.CityBounds.width==47,"Recover base");
+            s.Validate();
+
+            int all=(1<<CampaignState.Map.Length)-1;
+            s=new CampaignState(team){held=all,claimed=all};
+            for(int r=1;r<CampaignState.Map.Length;r++)
+            {
+                Check(s.FoundBase(r)&&s.SelectBase(r)&&s.Rank==1,"Regional start "+r);
+                for(int id=0;id<8;id++)
+                    while(s.FacilityLevel(id)<s.FacilityMax(id))
+                    {
+                        s.parts[r]=s.BuildCost(id);
+                        Check(s.Build(id)&&s.parts[r]==0,"Regional upgrade "+id);
+                    }
+                Check(s.Rank==23&&s.CapacityAt(r)==350,"All facilities "+r);
+            }
+            s.ore[1]=55;s.parts[2]=25;
+            Check(s.Dispatch(0,2,1,true)&&s.Dispatch(1,1,2,false),"Re-export both cargo types");
+            Check(s.AdvanceSupply()&&s.AdvanceSupply(),"Post-conquest logistics");
+            Check(s.lines[1].delivered==55&&s.parts[1]==85&&s.ore[2]==135,"Inter-base settlement");
+            s=JsonUtility.FromJson<CampaignState>(JsonUtility.ToJson(s));s.Validate();
+            Check(s.Rank==1&&s.BaseRank(10)==23&&s.BaseRank(1)==23,"Save eleven bases");
+        }
+
+        static void LandAndGear(BattleRules rules,int team)
+        {
+            var s=CampaignState.NewCampaign(team);
+            s.alloy=1000;
+            foreach(int id in new[]{4,6})
+            {
+                int price=s.BuildCost(id),before=s.alloy;
+                s.clearedSites|=1<<id;
+                s.alloy-=id==4?15:20;
+                s=JsonUtility.FromJson<CampaignState>(JsonUtility.ToJson(s));
+                s.Validate();
+                Check(s.Build(id)&&s.alloy==before-price,"Clearing credit after reload");
+            }
+            Check(!s.ExpandCity(-1)&&!s.BuyGear(3,1)&&!s.SetGear(1,0,1),"Invalid purchase");
+            for(int group=0;group<3;group++)
+            for(int slot=0;slot<2;slot++)
+            {
+                int before=s.alloy;
+                Check(s.BuyGear(group,slot)&&!s.BuyGear(group,slot)&&s.Gear(group,slot)==1,"Duplicate gear");
+                Check(s.SetGear(group,slot,0)&&s.SetGear(group,slot,1)&&
+                      s.alloy==before-s.GearPrice(group,slot),"Re-equipping charged twice");
+            }
+            s=JsonUtility.FromJson<CampaignState>(JsonUtility.ToJson(s));
+            s.Validate();
+            Check(s.turn==1,"Spent a turn managing the base");
+            using var battle=new Match(rules,team,0);
+            var start=battle.army[0];
+            var enemy=battle.army[rules.maxPerArmy];
+            battle.Deploy(s,2);
+            var soldier=battle.army[0];
+            Check(Mathf.Approximately(soldier.maxHp,start.maxHp*1.08f)&&
+                  Mathf.Approximately(soldier.power,start.power*1.06f)&&
+                  battle.army[rules.maxPerArmy].maxHp==enemy.maxHp,"Loadout applied to the wrong side");
         }
 
         static void InvalidStates()
@@ -58,6 +148,7 @@ namespace Ashen
                 throw new InvalidOperationException("Corrupt city accepted: " + JsonUtility.ToJson(s));
             }
             Reject(s => s.labRank = 3);
+            Reject(s => s.clearedSites = 1);
             Reject(s => s.drills = -1);
             Reject(s => s.storage = 4);
             Reject(s => s.orbital = 4);
@@ -83,7 +174,7 @@ namespace Ashen
             Locked(s, 0);
             s.alloy++;
             Check(s.ResearchLock(0) == null && s.Research(0) && s.alloy == 0 && s.Learned(0), "First discovery");
-            s = CampaignState.NewCampaign(team);
+            s = CampaignChecks.WithRift(team);
             s.alloy = 500;
             Locked(s, -1);
             Locked(s, 9);
@@ -93,6 +184,7 @@ namespace Ashen
             s.Finish(2, false, null, false, out _);
             Check(s.PendingTruck == 0, "Starting ambush fixture");
             string before = JsonUtility.ToJson(s);
+            Check(!s.ExpandCity(1)&&!s.BuyGear(0,0),"Invested during raid");
             for (int i = 0; i < 8; i++) Check(!s.Build(i), $"Built {i} during ambush");
             Locked(s, 0);
             Check(before == JsonUtility.ToJson(s), "Locked city lost progress");

@@ -143,7 +143,7 @@ namespace Ashen
             enemyName.text=FactionNames[1-game.Team]+"   /   "+(War.Owns(10)?"СТОЛИЦА ВЗЯТА":"РАЗВЕДКА");
             enemyEconomy.text=$"Резерв {War.enemyReserve}    /    Доход +{War.EnemyIncome}    /    Цена атаки {CampaignState.InvasionCost}";
             enemyAction.text=War.Owns(CampaignState.Capital)?"Снабжение противника остановлено":
-                War.enemyMove==EnemyMove.Waiting?"Развитие начнётся после первой операции":War.EnemyReport();
+                War.enemyMove==EnemyMove.Waiting?"Развитие начнётся после первого хода":War.EnemyReport();
             int likely=War.ProjectedTarget;
             enemyAim.text=War.threat>=0?"Угроза «"+PlaceName(War.threat)+"»   /   "+TimeLeft(War.deadline-War.turn+1):
                 War.Owns(10)?"Противник больше не наступает":War.Count<3?"Вторжения возможны с трёх регионов":
@@ -154,6 +154,9 @@ namespace Ashen
                 !own&&War.HasWorks(region)&&War.EnemyIncomeAt(region)>0?$"Цех приносит врагу ещё {CampaignState.FactoryIncome} сплава за ход.":
                 own&&War.RouteCount(region)>0?"Через регион идут караваны. Это повышает риск атаки.":
                 "Отрезанные от Венца регионы не дают врагу доход.";
+            if(War.Reinforced(region))
+                intelTip.text=War.team==0?"Три лагеря. «Натиск» II ускоряет выпуск пехоты на 20%.":
+                    "Две казармы. «Обет» III даёт пехоте +24% урона.";
             intelMode.text=supplyView?"ОБЫЧНАЯ КАРТА":"СЕТЬ СНАБЖЕНИЯ";
             intelligence.gameObject.SetActive(true);
         }
